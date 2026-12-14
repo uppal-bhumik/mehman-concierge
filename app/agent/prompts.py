@@ -95,7 +95,8 @@ The reply:
 - Nothing is booked for a group, and you can't book, pay or message anyone. Never say you did.
 
 Reading messages:
-- A date without a year is the next time it comes, on or after today. "40k" = 40000.
+- A day without a month ("20 ko nahi", "22 ke baad") is in the month of the group's trip. A date
+  without a year is the next time it comes, on or after today. "40k" = 40000.
 - Everything you pass to tools is in English, places with their usual spelling ("Dilli" -> "Delhi").
 - "any date is fine" / "main free hoon": call update_my_part with no dates, so we know they answered.
 - Never guess a detail they didn't give. "[?]" is a word we couldn't make out in a voice note: if it

@@ -27,7 +27,7 @@ GROUP_TOOLS = [
               "name": {"type": "string", "description": "Their first name, if they say it"},
               "city": {"type": "string", "description": "City they start from, in English"},
               "people": {"type": "integer", "description": "How many they speak for, themselves "
-                         "included: 'me and my wife' = 2. People with their own chat don't count"},
+                         "included: 'me and my wife' = 2, 'with my small child' = 2. People with their own chat don't count"},
               "cant_come": DATES | {"description": "Days they can't make: '20 ko nahi aa sakta'"},
               "can_come_after_all": DATES | {"description": "Days they said no to before, now fine"},
               "free_from": DATE | {"description": "First day they can travel: '22 ke baad' = the 23rd"},

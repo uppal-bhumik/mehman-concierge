@@ -477,3 +477,13 @@ def test_veg_travellers_are_told_when_the_kitchen_is_not_pure_veg(store, script,
     trip = GOA | {"destination": place} | ({"about_travellers": about} if about else {})
     script(tools(("update_trip", trip)), reply("Here you go"), reply("Here you go"))
     assert ("isn't listed as pure veg" in handle_message("u1", "...", store)) is warned
+
+
+@pytest.mark.parametrize("wrong", [{"start_date": "2027-03-20"}, {"own_outbound": {"origin": "DEL"}}])
+def test_detail_under_a_wrong_name_is_sent_back_not_lost(store, script, wrong):
+    """The real model once wrote start_date. We ignored it, then asked for the date again."""
+    model = script(tools(("update_trip", {"destination": "Manali"} | wrong)),
+                   tools(("update_trip", {"destination": "Manali", "depart_date": "2027-03-20"})), reply("Ok"))
+    handle_message("u1", "...", store)
+    assert "nothing was saved" in model.seen[1]
+    assert store.get("u1").trip.depart_date == date(2027, 3, 20)

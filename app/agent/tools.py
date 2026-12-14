@@ -54,7 +54,8 @@ TOOLS = [
           "Record what the traveller told you, then plan the trip again. Pass ONLY what this "
           "message changes. Also shows them the new plan, or asks for whatever is still missing.",
           {
-              "needs": {"type": "array", "description": "Only if they narrow it down",
+              "needs": {"type": "array", "description": "Only if they narrow it down, or come by "
+                        "their own car, by train or by bus: then ['stay', 'itinerary']",
                         "items": {"type": "string", "enum": ["flights", "stay", "transfers", "itinerary"]}},
               "origin": {"type": "string", "description": "City they start from, in English"},
               "destination": {"type": "string", "description": "City or region they go to, in English"},
@@ -203,6 +204,11 @@ class Toolbox:
 
     def update_trip(self, **changes) -> dict:
         self._refuse_if_booked()
+        known = TripUpdate.model_fields.keys() - {"own_outbound", "own_inbound"}  # tickets: only code
+        unknown = changes.keys() - known
+        if unknown:  # ignoring it would lose something they told us
+            raise ToolError(f"nothing was saved: there is no {sorted(unknown)}, only {sorted(known)}. "
+                            "Send all the changes again")
         before = self.conversation.trip
         trip = merge_trips(before, TripUpdate.model_validate(changes))
         if trip.depart_date and trip.depart_date != before.depart_date and trip.depart_date < self.today:

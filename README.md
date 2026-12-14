@@ -3,9 +3,10 @@
 **A WhatsApp travel assistant for Indian travellers.** An independent prototype by Bhumik Uppal,
 exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Mehman.
 
-> **Status: work in progress.** Only the items under "Works today" exist. The rest is planned.
+> **Status: working prototype.** The conversation, planning and file reading are real. Flights, hotels and
+> bookings are not: see [Real vs simulated](#real-vs-simulated).
 
-## Works today
+## What it does
 
 - **One message in, one plan out:** flights, stay, airport rides and a day-by-day itinerary, with a
   total and a per-person price ("Delhi se Goa 20 Jan, 3 nights, 5 log, 18k each")
@@ -41,6 +42,57 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 - Runs in the terminal, and on WhatsApp through the Cloud API: text, photos, PDFs, voice notes, and a
   list to tap for the language
 
+## How it decides
+
+The model decides *what to do*, code decides *what is true*, the traveller decides *what gets booked*.
+
+```
+message, voice note, photo or PDF
+   → turned into text, or into checked ticket details
+   → agent: a model that picks tools (update the trip, search stays, report a delay...)
+        tools are plain code: they search, add up prices and write the plan
+   → checkpoint 1, facts (code): totals add up, rides fit the flights, every number came from a tool
+   → checkpoint 2, good sense (second model): does this plan suit these people? Advice only
+   → reply, in their language
+   → checkpoint 3, approval: booking happens only when code reads a typed, clear yes
+```
+
+If the model's own sentence fails the checks twice, the traveller gets the code-written plan without it.
+
+## How accurate is it?
+
+Measured on 15 December 2026 with `gemini-3.1-flash-lite`, using `python eval.py`. Typed messages go through
+the whole bot; voice notes and files measure the reading step:
+
+| | Tried | Completely right | Details right |
+|---|---|---|---|
+| **First message → trip** | 21 | 19 | 129 of 131 (98%) |
+| **Changing a plan** | 8 | 8 | 13 of 13 (100%) |
+| **Joining a group** | 7 | 7 | 25 of 25 (100%) |
+| **Voice note → text** | 9 | 8 | 46 of 47 (98%) |
+| **Tickets and photos** | 17 | 17 | 154 of 154 (100%) |
+| English | 9 | 8 | 32 of 33 (97%) |
+| Hinglish | 9 | 9 | 38 of 38 (100%) |
+| Hindi | 6 | 6 | 30 of 30 (100%) |
+| Gujarati | 6 | 5 | 30 of 31 (97%) |
+| Marathi | 5 | 4 | 27 of 28 (96%) |
+| Punjabi | 5 | 5 | 28 of 28 (100%) |
+| Tamil | 5 | 5 | 28 of 28 (100%) |
+
+A language row counts everything typed or spoken in that language. Every miss is listed in
+`results/`: twice the bot missed how many people were going (it then asks), and once it wrote "January" in
+English letters inside a Gujarati sentence.
+
+How far to trust this:
+
+- **The set is small and made up by us:** clean tickets, a computer voice, messages we wrote ourselves.
+  Real people, noisy streets and crumpled tickets will do worse.
+- **It is not a blind test.** The right answers were written before the first run, but that run's mistakes
+  were used to fix the bot and two faults in the measuring. First results were lower.
+- Some things are tested but not scored here: the quality of the wording, and translations, which still
+  need native speakers.
+- The model is a small free-tier one. The same message can come out differently another day.
+
 ## Real vs simulated
 
 | Part | Status |
@@ -71,7 +123,8 @@ copy .env.example .env             # macOS/Linux: cp .env.example .env   (then a
 
 python cli.py                      # chat in the terminal. To send a file or voice note: send C:\path\ticket.pdf
                                    # to play a group: "as rahul" to become Rahul, "as me" to go back
-python eval.py                     # how accurately are tickets, photos and voice notes read? (uses the LLM)
+python eval.py                     # measure accuracy with the real model; carries on where it stopped
+python eval.py --table             # only show the last results
 python -m pytest -k "not live"     # offline tests, no API calls
 python -m pytest                   # also runs the live LLM tests
 ```
@@ -112,5 +165,6 @@ scripts/
   make_test_voice.py     makes the sample voice notes in tests/voice/
   translate_phrases.py   fills in missing translations, for adding texts or a language
 eval.py              measures accuracy with the real model
+results/             what eval.py found, per model, with every miss
 tests/
 ```

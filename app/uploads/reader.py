@@ -161,24 +161,41 @@ def keep_printed(reading: Reading, text: str) -> Reading:
                 setattr(flight, field, None)
         for field in ("depart_date", "arrive_date"):
             value = getattr(flight, field)
-            if value and not date_is_printed(value, text):
-                setattr(flight, field, None)
+            if value:
+                setattr(flight, field, printed_date(value, flight.flight_number, text))
     if reading.pnr and reading.pnr.upper() not in squashed:
         reading.pnr = None
     return reading
 
 
+def printed_date(value: str, flight_number: str | None, text: str) -> str | None:
+    """The date as read, if it is really printed. Models sometimes swap day and month, and a ticket
+    has other dates too ("Booked on 02 Dec"), so the date printed closest to the flight wins."""
+    number = re.search(r"[\s\-]*".join(map(re.escape, re.sub(r"[\s\-]", "", flight_number or ""))), text, re.IGNORECASE)
+    found = [(abs(at - number.start()), n, reading) for n, reading in enumerate((value, swap_day_month(value)))
+             for at in places_printed(reading, text)]
+    return min(found)[2] if found else None  # equally close: as the model read it
+
+
+def swap_day_month(value: str) -> str:
+    return re.sub(r"(\d{2})-(\d{2})$", r"\2-\1", value)
+
+
 def date_is_printed(value: str, text: str) -> bool:
+    return bool(places_printed(value, text))
+
+
+def places_printed(value: str, text: str) -> list[int]:
     """'2027-01-20' may be printed as 20 Jan, 20/01, Jan 20 or 2027-01-20. Day and month must
     stand together: a lone 25 could come from a time or a price."""
     match = re.search(r"(\d{2})-(\d{2})$", value)
     if not match or not 1 <= int(match[1]) <= 12:
-        return False
+        return []
     month, day = int(match[1]), int(match[2])
     d, m, name = rf"(?<!\d)0?{day}(?!\d)", rf"(?<!\d)0?{month}(?!\d)", MONTHS[month - 1]
     forms = (rf"{d}[\s\-/.,]*{name}", rf"{d}(st|nd|rd|th)[\s,]*{name}", rf"{name}[a-z]*[\s\-.,]*{d}",
              rf"{d}[\-/.]{m}", rf"{m}[\-/.]{d}")
-    return any(re.search(form, text, re.IGNORECASE) for form in forms)
+    return [match.start() for form in forms for match in re.finditer(form, text, re.IGNORECASE)]
 
 
 def time_is_printed(value: str, text: str) -> bool:

@@ -464,3 +464,22 @@ def test_impossible_ticket_raises():
 def test_dates_copied_as_printed_are_understood(written, plain):
     """The real model did this on a boarding pass, and we asked for a date it had already read."""
     assert ReadFlight(depart_date=written).depart_date == plain
+
+
+TICKET_TEXT = """EK 511 Delhi (DEL) Dubai (DXB) 12 Feb 2027 04:25 06:35
+EK 510 Dubai (DXB) Delhi (DEL) 17 Feb 2027 21:50 02:45 +1
+Fare rules: changes cost a fee. Booked on 02 Dec 2026 at 11:25."""
+
+
+@pytest.mark.parametrize("number, read, right", [
+    ("EK 511", "12-02", "02-12"),  # day first by mistake. "02 Dec" is printed too, but far away
+    ("EK 511", "2027-12-02", "2027-02-12"),
+    ("EK510", "17-02", "02-17"),
+    ("EK 511", "2027-02-12", "2027-02-12"),
+    ("EK 511", "2027-03-12", None),
+    (None, "2027-02-12", "2027-02-12"),
+])
+def test_swapped_day_and_month_is_put_right(number, read, right):
+    """A live run would have planned a February trip in December."""
+    reading = Reading(kind="flight_ticket", flights=[ReadFlight(flight_number=number, depart_date=read)])
+    assert keep_printed(reading, TICKET_TEXT).flights[0].depart_date == right
