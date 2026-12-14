@@ -1,0 +1,90 @@
+"""Writes one trip plan, or a short list of stays, as a WhatsApp message.
+
+Templates filled from real data, like the rest of replies.py: the LLM never
+writes a price, a time or a hotel name.
+"""
+
+from app.agent.replies import flight_line, inr, trip_summary
+from app.models import Itinerary, Ride, StayOption, Trip
+
+FOOTER = (
+    "Want changes? Just say, e.g. *budget 90k*, *4 nights* or *flight nahi chahiye*. "
+    "Type *new trip* to start over."
+)
+
+GAP_NAMES = {
+    "flights": "flights on this route",
+    "stay": "stays here",
+    "transfers": "airport rides",
+    "itinerary": "a day-by-day plan",
+}
+
+
+def show_plan(plan: Itinerary) -> str:
+    """Total first, because that's the question people ask first. Then the details."""
+    trip = plan.trip
+    lines = [f"🧳 *Your {trip.destination} plan*", trip_summary(trip), ""]
+    if plan.total_price_inr:
+        each = f" · {inr(plan.per_person_inr)} each" if trip.travellers > 1 else ""
+        lines.append(f"*{inr(plan.total_price_inr)} total*{each}")
+    if plan.over_budget_inr:
+        lines.append(f"⚠️ {inr(plan.over_budget_inr)} over your budget. This is the lowest I could find.")
+
+    if plan.flights:
+        lines += ["", f"✈️ *Flights* · {inr(plan.flights.total_price_inr)}"]
+        lines.append(f"Go: {flight_line(plan.flights.outbound)}")
+        if plan.flights.inbound:
+            lines.append(f"Back: {flight_line(plan.flights.inbound)}")
+    if plan.stay:
+        lines += ["", f"🏨 *Stay* · {inr(plan.stay.total_price_inr)}", *stay_lines(plan.stay)]
+    if plan.rides:
+        cost = sum(ride.option.total_price_inr for ride in plan.rides)
+        lines += ["", f"🚕 *Airport rides* · {inr(cost)}"]
+        lines += [ride_line(ride) for ride in plan.rides]
+    if plan.days:
+        lines += ["", "🗓️ *Day by day*"]
+        lines += [f"*{d.day:%d %b}* {d.title}: {', '.join(d.activities)}" for d in plan.days]
+
+    if plan.unavailable:
+        gaps = " or ".join(GAP_NAMES[need] for need in plan.unavailable)
+        lines += ["", f"ℹ️ I don't have {gaps} yet, so that's not in the total."]
+    lines += ["", FOOTER]
+    return "\n".join(lines)
+
+
+def show_stays(trip: Trip, options: list[StayOption]) -> str:
+    """They only asked for a hotel, so give them a choice instead of a full plan."""
+    lines = [f"🏨 *{trip_summary(trip)}*", ""]
+    if options[0].within_budget:
+        lines.append(f"Top {len(options)} stays:")
+    else:
+        lines.append(f"Nothing fits your {inr(trip.budget_inr)} budget 😕 Closest options:")
+    for n, option in enumerate(options, start=1):
+        lines += ["", f"*{n}. {inr(option.total_price_inr)}* total", *stay_lines(option)]
+    lines += ["", "Want the whole trip planned? Just say *poora trip plan karo*."]
+    return "\n".join(lines)
+
+
+def stay_lines(option: StayOption) -> list[str]:
+    stay = option.stay
+    unit = "bed" if stay.kind == "hostel" else "room"  # a hostel sells beds in a shared room
+    return [
+        f"{stay.name}, {stay.area} · {stay.kind} · ⭐ {stay.rating}",
+        f"{count(option.rooms, unit)} × {count(option.nights, 'night')} × {inr(stay.price_per_night_inr)}",
+    ]
+
+
+def ride_line(ride: Ride) -> str:
+    t = ride.option.transfer
+    cars = f"{ride.option.vehicles} × {t.vehicle}" if ride.option.vehicles > 1 else t.vehicle
+    when = f" {ride.pickup_time:%d %b %H:%M}" if ride.pickup_time else ""
+    direction = f"Drop{when} to {t.airport}" if ride.to_airport else f"Pickup{when} from {t.airport}"
+    return f"{direction} · {cars} · {t.duration_minutes} min"
+
+
+def count(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def not_covered(place: str, places: list[str]) -> str:
+    return f"I don't cover {place} yet 😕\nI can plan trips to: {', '.join(places)}"

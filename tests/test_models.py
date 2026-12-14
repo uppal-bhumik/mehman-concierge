@@ -24,7 +24,27 @@ def test_complete_round_trip():
 def test_partial_message_lists_what_is_missing():
     # "Delhi se Dubai jaana hai" -> we only know the cities
     trip = Trip(origin="Delhi", destination="Dubai")
-    assert trip.missing_fields() == ["trip_type", "depart_date", "travellers"]
+    assert trip.missing_fields() == ["depart_date", "travellers", "return_date"]
+
+
+@pytest.mark.parametrize("needs, missing", [
+    (["stay"], ["depart_date", "travellers", "return_date"]),  # no origin for a hotel
+    (["flights"], ["origin", "depart_date", "travellers", "trip_type"]),  # may be one-way
+    (["itinerary"], ["depart_date", "return_date"]),  # ideas don't depend on head count
+])
+def test_we_only_ask_for_what_is_needed(needs, missing):
+    assert Trip(needs=needs, destination="Goa").missing_fields() == missing
+
+
+def test_nights_stand_in_for_a_return_date():
+    trip = Trip(origin="Delhi", destination="Goa", depart_date="2027-01-20", nights=3, travellers=2)
+    assert trip.is_complete()
+    assert trip.end_date().day == 23
+
+
+def test_empty_needs_means_whole_trip():
+    assert Trip(needs=[]).needs is None
+    assert Trip(needs=[]).wants("stay")
 
 
 def test_round_trip_needs_return_date():

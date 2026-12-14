@@ -64,6 +64,23 @@ def test_clear_is_respected_when_old_and_new_dates_clash():
     assert merged.return_date is None and merged.budget_inr is None
 
 
+def test_new_length_replaces_the_old_return_date():
+    known = Trip(depart_date="2027-01-20", return_date="2027-01-23")
+    merged = merge_trips(known, TripUpdate(nights=5))  # "5 nights karo"
+    assert merged.end_date() == date(2027, 1, 25)
+
+
+def test_new_return_date_replaces_the_old_length():
+    known = Trip(depart_date="2027-01-20", nights=3)
+    merged = merge_trips(known, TripUpdate(nights=3, return_date="2027-01-27"))
+    assert merged.nights == 7
+
+
+def test_taking_back_the_return_date_forgets_the_length_too():
+    known = Trip(depart_date="2027-01-20", return_date="2027-01-23")
+    assert merge_trips(known, TripUpdate(clear=["return_date"])).end_date() is None
+
+
 def test_bad_json_is_retried(monkeypatch):
     # First reply has a word for a number (invalid), second reply fixes it.
     monkeypatch.setattr(
@@ -168,3 +185,22 @@ def test_live_changing_the_budget_is_not_clearing_it():
 def test_live_devanagari_becomes_the_same_place():
     trip = extract_trip("मुंबई से गोवा जाना है, 3 लोग", today=TODAY)
     assert (trip.origin, trip.destination, trip.travellers) == ("Mumbai", "Goa", 3)
+
+
+@live
+@pytest.mark.parametrize("message, needs", [
+    ("Goa mein hotel chahiye 12 se 15 Jan, 2 log", {"stay"}),
+    ("sirf flight chahiye Delhi se Goa 12 Jan", {"flights"}),
+    ("Manali jaa rahe hain apni gaadi se, 12-15 Jan, 4 log", {"stay", "itinerary"}),
+    ("Goa trip plan karo 12-15 Jan, 4 log, Delhi se", None),  # None = everything
+])
+def test_live_understands_what_is_needed(message, needs):
+    trip = extract_trip(message, today=TODAY)
+    assert (set(trip.needs) if trip.needs else None) == needs
+
+
+@live
+def test_live_nights_become_dates():
+    trip = extract_trip("Delhi se Goa 20 Jan, 3 raat, 5 log, 18k per person", today=TODAY)
+    assert trip.end_date() == date(2027, 1, 23)
+    assert trip.budget_inr == 90000

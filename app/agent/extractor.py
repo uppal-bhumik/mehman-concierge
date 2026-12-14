@@ -69,15 +69,21 @@ def merge_trips(known: Trip, update: TripUpdate) -> Trip:
     New values win. A null never erases anything: only fields listed in `clear` do.
     """
     changes = update.model_dump(exclude_none=True, exclude={"clear"})
-    changes |= {field: None for field in update.clear}
+    cleared = {field: None for field in update.clear}
+    if "return_date" in cleared:
+        cleared["nights"] = None  # the length came from that date, so it goes too
+    changes |= cleared
     if changes.get("trip_type") == "one_way":
         changes["return_date"] = None  # switching to one-way drops the old return date
+    new_nights = update.nights is not None and update.nights != known.nights
+    if new_nights and update.return_date in (None, known.return_date):
+        changes["return_date"] = None  # "5 nights karo": the old return date no longer applies
     try:
         return Trip.model_validate({**known.model_dump(), **changes})
     except ValidationError:
         # The mix of old and new doesn't fit together (e.g. new depart date after
         # the old return date). The LLM saw both, so trust its full answer.
-        answer = update.model_dump(exclude={"clear"}) | {field: None for field in update.clear}
+        answer = update.model_dump(exclude={"clear"}) | cleared
         return Trip.model_validate(answer)
 
 

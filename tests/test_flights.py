@@ -10,7 +10,7 @@ from app.models import Trip
 
 def trip(**overrides) -> Trip:
     """A complete one-way Delhi->Dubai trip; override any field per test."""
-    base = dict(origin="Delhi", destination="Dubai", trip_type="one_way",
+    base = dict(needs=["flights"], origin="Delhi", destination="Dubai", trip_type="one_way",
                 depart_date="2027-01-20", travellers=1)
     return Trip(**{**base, **overrides})
 

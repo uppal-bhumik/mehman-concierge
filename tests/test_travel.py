@@ -93,5 +93,5 @@ def test_goa_ride_depends_on_the_airport():
 
 
 def test_nights():
-    assert Trip(depart_date="2027-01-20", return_date="2027-01-23").nights() == 3
-    assert Trip(depart_date="2027-01-20").nights() is None
+    assert Trip(depart_date="2027-01-20", return_date="2027-01-23").nights == 3
+    assert Trip(depart_date="2027-01-20").nights is None

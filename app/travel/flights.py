@@ -84,11 +84,9 @@ def served_routes() -> list[tuple[str, str]]:
     )
 
 
-def search_flights(trip: Trip, limit: int = 3) -> list[FlightOption]:
-    """Best options for a complete trip, best first.
+def rank_flights(trip: Trip) -> list[FlightOption]:
+    """Every way to fly this trip, best first, ignoring the budget.
 
-    If some options fit the budget, only those are returned. If none do, the
-    closest ones are returned with within_budget=False, so the bot can still help.
     Returns [] if the route isn't served.
     """
     if not trip.is_complete():
@@ -96,8 +94,8 @@ def search_flights(trip: Trip, limit: int = 3) -> list[FlightOption]:
 
     outbounds = flights_on(trip.origin, trip.destination, trip.depart_date)
 
-    if trip.trip_type == "round_trip":
-        returns = flights_on(trip.destination, trip.origin, trip.return_date)
+    if trip.trip_type != "one_way" and trip.end_date():
+        returns = flights_on(trip.destination, trip.origin, trip.end_date())
         options = [
             FlightOption(outbound=out, inbound=back, travellers=trip.travellers)
             for out, back in product(outbounds, returns)
@@ -106,7 +104,16 @@ def search_flights(trip: Trip, limit: int = 3) -> list[FlightOption]:
     else:
         options = [FlightOption(outbound=out, travellers=trip.travellers) for out in outbounds]
 
-    options.sort(key=score)
+    return sorted(options, key=score)
+
+
+def search_flights(trip: Trip, limit: int = 3) -> list[FlightOption]:
+    """Flights only: the top few, with the whole budget available for them.
+
+    If some options fit the budget, only those are returned. If none do, the
+    closest ones are returned with within_budget=False, so the bot can still help.
+    """
+    options = rank_flights(trip)
 
     if trip.budget_inr is not None:
         affordable = [o for o in options if o.total_price_inr <= trip.budget_inr]

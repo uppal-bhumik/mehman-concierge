@@ -1,0 +1,47 @@
+{
+  "Goa": {
+    "evening": "Sunset walk and dinner by the beach",
+    "days": [
+      {"title": "North Goa", "activities": ["Fort Aguada", "Baga or Candolim beach", "Sunset at Chapora Fort"]},
+      {"title": "Old Goa and Panjim", "activities": ["Basilica of Bom Jesus", "Lunch in Fontainhas", "Mandovi river cruise"]},
+      {"title": "South Goa", "activities": ["Palolem Beach", "Cabo de Rama Fort", "Seafood or veg thali dinner"]},
+      {"title": "Waterfall and spice farm", "activities": ["Dudhsagar Falls (check if open)", "Spice farm lunch near Ponda"]}
+    ]
+  },
+  "Jaipur": {
+    "evening": "Evening walk and kulfi near Hawa Mahal",
+    "days": [
+      {"title": "Forts", "activities": ["Amber Fort", "Photo stop at Jal Mahal", "Sunset at Nahargarh Fort"]},
+      {"title": "The old city", "activities": ["City Palace", "Jantar Mantar", "Shopping in Johari Bazaar"]},
+      {"title": "Museum and village dinner", "activities": ["Albert Hall Museum", "Birla Mandir", "Dinner at Chokhi Dhani"]},
+      {"title": "Stepwell day trip", "activities": ["Chand Baori at Abhaneri", "Evening free for shopping"]}
+    ]
+  },
+  "Manali": {
+    "evening": "Stroll on Mall Road and an early dinner",
+    "days": [
+      {"title": "Old Manali", "activities": ["Hadimba Temple", "Cafes in Old Manali", "Vashisht hot springs"]},
+      {"title": "Solang Valley", "activities": ["Snow or adventure sports, by season", "Ropeway ride"]},
+      {"title": "Atal Tunnel and Sissu", "activities": ["Drive through the Atal Tunnel (weather permitting)", "Sissu waterfall view"]},
+      {"title": "Naggar", "activities": ["Naggar Castle", "Roerich Art Gallery"]}
+    ]
+  },
+  "Dubai": {
+    "evening": "Dubai Fountain show and dinner near Dubai Mall",
+    "days": [
+      {"title": "Downtown", "activities": ["Burj Khalifa viewing deck", "Dubai Mall", "Fountain show"]},
+      {"title": "Old Dubai", "activities": ["Al Fahidi district", "Abra ride across the Creek", "Gold and spice souks"]},
+      {"title": "Desert", "activities": ["Relaxed morning", "Desert safari with dinner"]},
+      {"title": "Marina and the Palm", "activities": ["Palm Jumeirah", "Dubai Marina walk", "JBR beach"]}
+    ]
+  },
+  "Bali": {
+    "evening": "Easy dinner close to your stay",
+    "days": [
+      {"title": "Ubud", "activities": ["Tegallalang rice terraces", "Sacred Monkey Forest", "Ubud art market"]},
+      {"title": "Uluwatu", "activities": ["Beach morning", "Uluwatu Temple at sunset", "Kecak dance"]},
+      {"title": "Island day trip", "activities": ["Boat to Nusa Penida", "Kelingking viewpoint"]},
+      {"title": "Lakes and temples", "activities": ["Ulun Danu Beratan Temple", "Tanah Lot at sunset"]}
+    ]
+  }
+}

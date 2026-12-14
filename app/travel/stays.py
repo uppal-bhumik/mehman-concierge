@@ -19,6 +19,15 @@ def load_stays() -> list[Stay]:
     return TypeAdapter(list[Stay]).validate_json(STAYS_FILE.read_text(encoding="utf-8"))
 
 
+def stay_options(place: str, travellers: int, nights: int) -> list[StayOption]:
+    """Every stay in a place, priced for this group. [] if we have none there."""
+    return [
+        StayOption(stay=s, travellers=travellers, nights=nights)
+        for s in load_stays()
+        if s.place == standard_name(place)
+    ]
+
+
 def search_stays(
     place: str,
     travellers: int,
@@ -31,11 +40,7 @@ def search_stays(
     If nothing fits, the cheapest ones come back with within_budget=False, so the
     bot can still help. Returns [] if we have no stays in that place.
     """
-    options = [
-        StayOption(stay=s, travellers=travellers, nights=nights)
-        for s in load_stays()
-        if s.place == standard_name(place)
-    ]
+    options = stay_options(place, travellers, nights)
 
     if max_total_inr is not None:
         affordable = [o for o in options if o.total_price_inr <= max_total_inr]

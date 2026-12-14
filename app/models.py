@@ -10,12 +10,13 @@ Two kinds of shape below:
 - FlightOption, StayOption, TransferOption: that thing priced for THIS trip
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from math import ceil
 from typing import Annotated, Literal
 
 from pydantic import (
-    AfterValidator, BaseModel, Field, StringConstraints, computed_field, model_validator,
+    AfterValidator, BaseModel, Field, StringConstraints, computed_field, field_validator,
+    model_validator,
 )
 
 from app.travel.places import standard_name
@@ -37,54 +38,83 @@ PlaceName = Annotated[
 
 # ---------- the trip ----------
 
+# The parts of a trip we can arrange.
+Need = Literal["flights", "stay", "transfers", "itinerary"]
+
 
 class Trip(BaseModel):
     """What the traveller wants. Built up over one or more chat messages.
 
     Every field is optional on purpose: the first message is often incomplete
-    ("Dubai jaana hai"), and the bot asks follow-up questions for the gaps.
+    ("Goa jaana hai"), and the bot asks follow-up questions for the gaps.
     """
 
+    needs: list[Need] | None = None  # None = the whole trip; ["stay"] = just a hotel
     origin: PlaceName | None = None
     destination: PlaceName | None = None
     trip_type: Literal["one_way", "round_trip"] | None = None
     depart_date: date | None = None
     return_date: date | None = None
+    nights: int | None = Field(default=None, ge=0, le=60)  # "3 nights", if no return date given
     travellers: int | None = Field(default=None, ge=1, le=9)
     budget_inr: int | None = Field(
         default=None, gt=0, description="Total budget for all travellers, in INR."
     )
+
+    @field_validator("needs")
+    @classmethod
+    def tidy_needs(cls, needs: list[Need] | None) -> list[Need] | None:
+        """An empty list means nothing was singled out, which is the same as None."""
+        return list(dict.fromkeys(needs)) if needs else None
 
     @model_validator(mode="after")
     def check_consistency(self) -> "Trip":
         """Rules that involve more than one field."""
         if self.origin and self.destination and self.origin == self.destination:
             raise ValueError("origin and destination must be different")
-        if self.depart_date and self.return_date and self.return_date < self.depart_date:
-            raise ValueError("return_date cannot be before depart_date")
+        if self.depart_date and self.return_date:
+            if self.return_date < self.depart_date:
+                raise ValueError("return_date cannot be before depart_date")
+            self.nights = (self.return_date - self.depart_date).days  # real dates win
         if self.return_date and self.trip_type == "one_way":
             raise ValueError("a one_way trip cannot have a return_date")
         return self
 
+    def wants(self, need: Need) -> bool:
+        return self.needs is None or need in self.needs
+
+    def end_date(self) -> date | None:
+        """Last day of the trip: the return date, or departure + nights."""
+        if self.return_date:
+            return self.return_date
+        if self.depart_date and self.nights is not None:
+            return self.depart_date + timedelta(days=self.nights)
+        return None
+
     def missing_fields(self) -> list[str]:
-        """Fields we still need before searching. Budget is nice-to-have, so not listed."""
-        missing = [
-            name
-            for name in ("origin", "destination", "trip_type", "depart_date", "travellers")
-            if getattr(self, name) is None
-        ]
-        if self.trip_type == "round_trip" and self.return_date is None:
-            missing.append("return_date")
+        """What we still need, given what they asked for. A hotel doesn't need an origin.
+
+        Budget is nice-to-have, so it's never listed.
+        """
+        needed = ["destination", "depart_date"]
+        if self.wants("flights"):
+            needed.insert(0, "origin")
+        if self.wants("flights") or self.wants("stay") or self.wants("transfers"):
+            needed.append("travellers")
+        missing = [name for name in needed if getattr(self, name) is None]
+
+        knows_length = self.return_date is not None or self.nights is not None
+        if not knows_length:
+            if self.wants("stay") or self.wants("itinerary"):
+                missing.append("nights" if self.trip_type == "one_way" else "return_date")
+            elif self.wants("flights") and self.trip_type is None:
+                missing.append("trip_type")  # only flights: one-way is just as likely
+            elif self.wants("flights") and self.trip_type == "round_trip":
+                missing.append("return_date")
         return missing
 
     def is_complete(self) -> bool:
         return not self.missing_fields()
-
-    def nights(self) -> int | None:
-        """Nights away, or None while a date is unknown (or the trip is one-way)."""
-        if self.depart_date and self.return_date:
-            return (self.return_date - self.depart_date).days
-        return None
 
 
 class TripUpdate(Trip):
@@ -95,8 +125,8 @@ class TripUpdate(Trip):
     """
 
     clear: list[
-        Literal["origin", "destination", "trip_type", "depart_date",
-                "return_date", "travellers", "budget_inr"]
+        Literal["needs", "origin", "destination", "trip_type", "depart_date",
+                "return_date", "nights", "travellers", "budget_inr"]
     ] = []
 
 
@@ -202,23 +232,51 @@ class TransferOption(BaseModel):
         return self.transfer.price_inr * self.vehicles
 
 
-# ---------- itinerary (filled in by the itinerary builder, step 2) ----------
+# ---------- the complete plan ----------
+
+
+class Ride(BaseModel):
+    """A transfer with a time: after landing, or early enough for the flight home."""
+
+    option: TransferOption
+    to_airport: bool
+    pickup_time: datetime | None = None  # unknown if they didn't tell us their flight
 
 
 class ItineraryDay(BaseModel):
     day: date
-    title: str  # "Arrive and unwind"
+    title: str  # "Old Goa and Panjim"
     activities: list[str] = []
 
 
 class Itinerary(BaseModel):
-    """The whole plan for one trip."""
+    """One bookable plan for a trip. Parts the traveller didn't want are empty."""
 
     trip: Trip
     flights: FlightOption | None = None
     stay: StayOption | None = None
-    arrival_transfer: TransferOption | None = None
+    rides: list[Ride] = []
     days: list[ItineraryDay] = []
+    unavailable: list[Need] = []  # wanted, but we have nothing to offer: say so
+
+    @computed_field
+    @property
+    def total_price_inr(self) -> int:
+        parts = [self.flights, self.stay, *(ride.option for ride in self.rides)]
+        return sum(part.total_price_inr for part in parts if part)
+
+    @computed_field
+    @property
+    def per_person_inr(self) -> int:
+        return ceil(self.total_price_inr / (self.trip.travellers or 1))
+
+    @computed_field
+    @property
+    def over_budget_inr(self) -> int:
+        """How far above the budget, or 0 if it fits (or no budget was given)."""
+        if self.trip.budget_inr is None:
+            return 0
+        return max(0, self.total_price_inr - self.trip.budget_inr)
 
 
 # ---------- people and groups (used by group planning, step 5) ----------

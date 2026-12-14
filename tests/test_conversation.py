@@ -14,8 +14,9 @@ from app.agent.replies import WELCOME, inr
 from app.models import Trip
 from app.store import ConversationStore
 
-COMPLETE = dict(origin="Delhi", destination="Dubai", trip_type="one_way",
-                depart_date="2027-01-20", travellers=2)
+FLIGHTS_ONLY = dict(needs=["flights"], origin="Delhi", destination="Dubai", trip_type="one_way",
+                    depart_date="2027-01-20", travellers=2)
+WHOLE_TRIP = dict(origin="Delhi", destination="Goa", depart_date="2027-01-20", nights=3, travellers=5)
 
 
 @pytest.fixture
@@ -44,25 +45,64 @@ def test_greeting_gets_welcome(monkeypatch, store):
     assert handle_message("u1", "hi", store) == WELCOME
 
 
+def test_whole_trip_gets_one_plan(monkeypatch, store):
+    fake_extractor(monkeypatch, Trip(**WHOLE_TRIP))
+    reply = handle_message("u1", "...", store)
+    for part in ("Your Goa plan", "₹81,300 total", "₹16,260 each", "*Flights*", "*Stay*",
+                 "*Airport rides*", "*Day by day*"):
+        assert part in reply
+
+
+def test_over_budget_plan_says_by_how_much(monkeypatch, store):
+    fake_extractor(monkeypatch, Trip(**WHOLE_TRIP, budget_inr=60000))
+    assert "₹11,400 over your budget" in handle_message("u1", "...", store)
+
+
+def test_hotel_request_never_asks_about_flights(monkeypatch, store):
+    fake_extractor(monkeypatch, Trip(needs=["stay"], destination="Goa"))
+    reply = handle_message("u1", "Goa mein hotel chahiye", store)
+    assert "starting from" not in reply and "One-way" not in reply
+    assert "How many people" in reply
+
+
+def test_hotel_request_gets_a_choice_of_stays(monkeypatch, store):
+    fake_extractor(monkeypatch, Trip(needs=["stay"], destination="Goa", travellers=2,
+                                     depart_date="2027-01-20", return_date="2027-01-23"))
+    reply = handle_message("u1", "...", store)
+    assert "Top 3 stays" in reply and "✈️" not in reply
+
+
+def test_unknown_place_is_refused_before_asking_questions(monkeypatch, store):
+    fake_extractor(monkeypatch, Trip(destination="Leh"))
+    reply = handle_message("u1", "Leh jaana hai", store)
+    assert "I don't cover Leh yet" in reply and "Goa" in reply
+    assert "How many" not in reply
+
+
+def test_route_with_nothing_to_offer_is_honest(monkeypatch, store):
+    fake_extractor(monkeypatch, Trip(**{**WHOLE_TRIP, "origin": "Mumbai", "destination": "London"}))
+    assert "I don't cover Mumbai → London yet" in handle_message("u1", "...", store)
+
+
 def test_missing_details_are_asked_together(monkeypatch, store):
     fake_extractor(monkeypatch, Trip(origin="Delhi", destination="Dubai"))
     reply = handle_message("u1", "Delhi se Dubai", store)
     assert "Delhi → Dubai" in reply
-    assert "One-way or return?" in reply
-    assert "Which date do you want to leave?" in reply
+    assert "Which date does it start?" in reply
+    assert "for how many nights?" in reply
     assert "How many people are travelling?" in reply
 
 
 def test_second_message_builds_on_the_first(monkeypatch, store):
     partial = Trip(origin="Delhi", destination="Dubai")
-    seen = fake_extractor(monkeypatch, partial, Trip(**COMPLETE))
+    seen = fake_extractor(monkeypatch, partial, Trip(**FLIGHTS_ONLY))
     handle_message("u1", "Delhi se Dubai", store)
     handle_message("u1", "20 Jan, one way, 2 log", store)
     assert seen[1] == partial  # the extractor was given what we knew
 
 
 def test_complete_trip_shows_flights(monkeypatch, store):
-    fake_extractor(monkeypatch, Trip(**COMPLETE))
+    fake_extractor(monkeypatch, Trip(**FLIGHTS_ONLY))
     reply = handle_message("u1", "...", store)
     assert "Top 3 options" in reply
     assert "SpiceJet SG 11" in reply
@@ -70,20 +110,20 @@ def test_complete_trip_shows_flights(monkeypatch, store):
 
 
 def test_over_budget_says_so(monkeypatch, store):
-    fake_extractor(monkeypatch, Trip(**COMPLETE, budget_inr=5000))
+    fake_extractor(monkeypatch, Trip(**FLIGHTS_ONLY, budget_inr=5000))
     assert "Nothing fits your ₹5,000 budget" in handle_message("u1", "...", store)
 
 
 def test_unserved_route_suggests_destinations_from_origin(monkeypatch, store):
-    fake_extractor(monkeypatch, Trip(**{**COMPLETE, "destination": "Leh"}))
+    fake_extractor(monkeypatch, Trip(**{**FLIGHTS_ONLY, "destination": "Jaipur", "origin": "Goa"}))
     reply = handle_message("u1", "...", store)
-    assert "don't have flights from Delhi to Leh" in reply
-    assert "From Delhi I can search: Bali, Bangkok, Dubai, Goa, Jaipur, London, Manali" in reply
+    assert "don't have flights from Goa to Jaipur" in reply
+    assert "From Goa I can search: Bengaluru, Delhi, Mumbai" in reply
 
 
 def test_cheapest_is_labelled_when_not_first(monkeypatch, store):
     # Air Arabia (1 stop) is cheapest but ranks 2nd because of the stop penalty
-    fake_extractor(monkeypatch, Trip(**COMPLETE))
+    fake_extractor(monkeypatch, Trip(**FLIGHTS_ONLY))
     reply = handle_message("u1", "...", store)
     assert "*2. ₹19,800* total for 2 · 💰 cheapest" in reply
 

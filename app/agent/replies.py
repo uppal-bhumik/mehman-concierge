@@ -8,20 +8,22 @@ from app.models import Flight, FlightOption, Trip
 
 WELCOME = (
     "Hi! I'm your travel assistant ✈️\n"
-    "Tell me about your trip, e.g. *Delhi se Goa 20 Jan, 2 log, 40k budget*"
+    "Tell me your trip and I'll plan all of it: flights, stay, rides and what to do.\n"
+    "e.g. *Delhi se Goa 20 Jan, 3 nights, 2 log, 50k budget*"
 )
 
 CANT_UNDERSTAND = (
     "Sorry, I couldn't process that 🙏 Please try again, or rephrase it like "
-    "*Mumbai to Bangkok 5 Feb, 2 people*"
+    "*Mumbai to Goa 5 Feb, 3 nights, 2 people*"
 )
 
 QUESTIONS = {
-    "origin": "Which city are you flying from?",
+    "origin": "Which city are you starting from?",
     "destination": "Where do you want to go?",
     "trip_type": "One-way or return?",
-    "depart_date": "Which date do you want to leave?",
-    "return_date": "Which date do you want to come back?",
+    "depart_date": "Which date does it start?",
+    "return_date": "Until which date, or for how many nights?",
+    "nights": "How many nights are you staying?",
     "travellers": "How many people are travelling?",
 }
 
@@ -44,13 +46,15 @@ def inr(amount: int) -> str:
 def trip_summary(trip: Trip) -> str:
     """What we know so far, e.g. 'Delhi → Dubai · 20 Jan → 27 Jan · 2 travellers'."""
     parts = []
-    if trip.origin or trip.destination:
+    if trip.wants("flights") and (trip.origin or trip.destination):
         parts.append(f"{trip.origin or '?'} → {trip.destination or '?'}")
+    elif trip.destination:
+        parts.append(trip.destination)  # no flights, so the origin doesn't matter
     if trip.depart_date:
         dates = f"{trip.depart_date:%d %b}"
-        if trip.return_date:
-            dates += f" → {trip.return_date:%d %b}"
-        elif trip.trip_type == "one_way":
+        if trip.end_date():
+            dates += f" → {trip.end_date():%d %b}"
+        if trip.trip_type == "one_way":
             dates += " (one-way)"
         parts.append(dates)
     if trip.travellers:
@@ -66,7 +70,7 @@ def ask_for_missing(trip: Trip, missing: list[str]) -> str:
     summary = trip_summary(trip)
     if summary:
         lines.append(f"Got it: {summary}")
-    lines.append("To find flights I need a few more details:")
+    lines.append("To plan this I just need:")
     lines += [f"• {QUESTIONS[field]}" for field in missing]
     return "\n".join(lines)
 
