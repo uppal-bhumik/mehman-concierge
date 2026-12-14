@@ -12,7 +12,6 @@ from datetime import date, datetime, time, timedelta
 from functools import lru_cache
 from itertools import product
 from pathlib import Path
-from typing import Literal
 
 from pydantic import BaseModel, TypeAdapter
 
@@ -41,7 +40,6 @@ class ScheduledFlight(BaseModel):
     duration_minutes: int
     stops: int
     price_inr: int
-    source: Literal["online_agent", "offline_agent"]
 
     def on(self, day: date) -> Flight:
         """This scheduled flight as a real Flight on a given date."""
@@ -57,7 +55,6 @@ class ScheduledFlight(BaseModel):
             duration_minutes=self.duration_minutes,
             stops=self.stops,
             price_inr=self.price_inr,
-            source=self.source,
         )
 
 

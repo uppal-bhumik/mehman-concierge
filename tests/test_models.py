@@ -64,7 +64,6 @@ def test_flight_from_dict():
         duration_minutes=225,
         stops=0,
         price_inr=18500,
-        source="online_agent",
     )
     assert flight.price_inr == 18500
     assert flight.depart_time.hour == 21

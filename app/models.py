@@ -75,7 +75,6 @@ class Flight(BaseModel):
     duration_minutes: int = Field(gt=0)  # stored, because local times cross time zones
     stops: int = Field(ge=0)
     price_inr: int = Field(gt=0)
-    source: Literal["online_agent", "offline_agent"]  # where the quote came from
 
 
 class TripOption(BaseModel):

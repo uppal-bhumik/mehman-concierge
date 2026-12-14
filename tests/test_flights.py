@@ -16,7 +16,7 @@ def trip(**overrides) -> TripRequest:
 
 
 def test_schedule_file_is_valid():
-    # Catches typos in mock_flights.json (bad times, unknown source, ...)
+    # Catches typos in mock_flights.json (bad times, missing prices, ...)
     schedule = load_schedule()
     assert len(schedule) >= 30
     assert all(f.origin != f.destination for f in schedule)

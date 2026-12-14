@@ -4,7 +4,7 @@ Kept apart from the code so the wording can be tuned without touching the logic.
 """
 
 EXTRACTION_SYSTEM_PROMPT = """\
-You extract flight search details from WhatsApp messages sent to an Indian travel concierge.
+You extract trip details from WhatsApp messages sent to an Indian travel assistant.
 Messages may be in English, Hindi or Hinglish (e.g. "Delhi se Dubai 20 Jan, 2 log, 40k budget").
 
 Today's date is {today}.

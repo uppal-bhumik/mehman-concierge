@@ -12,7 +12,7 @@ CITY_NAMES = {
 }
 
 WELCOME = (
-    "Hi! I'm your travel concierge ✈️\n"
+    "Hi! I'm your travel assistant ✈️\n"
     "Tell me about your trip, e.g. *Delhi se Dubai 20 Jan, 2 log, 40k budget*"
 )
 
@@ -117,8 +117,7 @@ def flight_line(f: Flight) -> str:
     next_day = " (+1)" if f.arrive_time.date() > f.depart_time.date() else ""
     stops = "direct" if f.stops == 0 else f"{f.stops} stop{'s' if f.stops > 1 else ''}"
     hours, mins = divmod(f.duration_minutes, 60)
-    agent = " · 🤝 agent quote" if f.source == "offline_agent" else ""
     return (
         f"{f.airline} {f.flight_number} · {f.depart_time:%d %b %H:%M} → "
-        f"{f.arrive_time:%H:%M}{next_day} · {stops} · {hours}h {mins:02d}m{agent}"
+        f"{f.arrive_time:%H:%M}{next_day} · {stops} · {hours}h {mins:02d}m"
     )

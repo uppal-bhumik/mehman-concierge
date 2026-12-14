@@ -9,8 +9,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 220,
     "stops": 0,
-    "price_inr": 19800,
-    "source": "online_agent"
+    "price_inr": 19800
   },
   {
     "airline": "Air India",
@@ -22,8 +21,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 225,
     "stops": 0,
-    "price_inr": 15400,
-    "source": "online_agent"
+    "price_inr": 15400
   },
   {
     "airline": "IndiGo",
@@ -35,8 +33,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 230,
     "stops": 0,
-    "price_inr": 12900,
-    "source": "online_agent"
+    "price_inr": 12900
   },
   {
     "airline": "SpiceJet",
@@ -48,8 +45,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 235,
     "stops": 0,
-    "price_inr": 11800,
-    "source": "offline_agent"
+    "price_inr": 11800
   },
   {
     "airline": "flydubai",
@@ -61,8 +57,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 225,
     "stops": 0,
-    "price_inr": 13600,
-    "source": "offline_agent"
+    "price_inr": 13600
   },
   {
     "airline": "Air Arabia",
@@ -74,8 +69,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 410,
     "stops": 1,
-    "price_inr": 9900,
-    "source": "online_agent"
+    "price_inr": 9900
   },
   {
     "airline": "Emirates",
@@ -87,8 +81,7 @@
     "arrive_day_offset": 1,
     "duration_minutes": 210,
     "stops": 0,
-    "price_inr": 21500,
-    "source": "online_agent"
+    "price_inr": 21500
   },
   {
     "airline": "Air India",
@@ -100,8 +93,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 205,
     "stops": 0,
-    "price_inr": 16200,
-    "source": "online_agent"
+    "price_inr": 16200
   },
   {
     "airline": "IndiGo",
@@ -113,8 +105,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 210,
     "stops": 0,
-    "price_inr": 13400,
-    "source": "online_agent"
+    "price_inr": 13400
   },
   {
     "airline": "flydubai",
@@ -126,8 +117,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 200,
     "stops": 0,
-    "price_inr": 12800,
-    "source": "offline_agent"
+    "price_inr": 12800
   },
   {
     "airline": "Emirates",
@@ -139,8 +129,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 200,
     "stops": 0,
-    "price_inr": 17900,
-    "source": "online_agent"
+    "price_inr": 17900
   },
   {
     "airline": "IndiGo",
@@ -152,8 +141,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 195,
     "stops": 0,
-    "price_inr": 11200,
-    "source": "online_agent"
+    "price_inr": 11200
   },
   {
     "airline": "Air India",
@@ -165,8 +153,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 195,
     "stops": 0,
-    "price_inr": 12600,
-    "source": "offline_agent"
+    "price_inr": 12600
   },
   {
     "airline": "Emirates",
@@ -178,8 +165,7 @@
     "arrive_day_offset": 1,
     "duration_minutes": 185,
     "stops": 0,
-    "price_inr": 18400,
-    "source": "online_agent"
+    "price_inr": 18400
   },
   {
     "airline": "IndiGo",
@@ -191,8 +177,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 185,
     "stops": 0,
-    "price_inr": 11900,
-    "source": "offline_agent"
+    "price_inr": 11900
   },
   {
     "airline": "Thai Airways",
@@ -204,8 +189,7 @@
     "arrive_day_offset": 1,
     "duration_minutes": 255,
     "stops": 0,
-    "price_inr": 18900,
-    "source": "online_agent"
+    "price_inr": 18900
   },
   {
     "airline": "IndiGo",
@@ -217,8 +201,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 255,
     "stops": 0,
-    "price_inr": 13700,
-    "source": "online_agent"
+    "price_inr": 13700
   },
   {
     "airline": "Air India",
@@ -230,8 +213,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 260,
     "stops": 0,
-    "price_inr": 15200,
-    "source": "offline_agent"
+    "price_inr": 15200
   },
   {
     "airline": "Thai Airways",
@@ -243,8 +225,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 280,
     "stops": 0,
-    "price_inr": 19500,
-    "source": "online_agent"
+    "price_inr": 19500
   },
   {
     "airline": "IndiGo",
@@ -256,8 +237,7 @@
     "arrive_day_offset": 1,
     "duration_minutes": 285,
     "stops": 0,
-    "price_inr": 14300,
-    "source": "online_agent"
+    "price_inr": 14300
   },
   {
     "airline": "Thai Airways",
@@ -269,8 +249,7 @@
     "arrive_day_offset": 1,
     "duration_minutes": 250,
     "stops": 0,
-    "price_inr": 17600,
-    "source": "online_agent"
+    "price_inr": 17600
   },
   {
     "airline": "IndiGo",
@@ -282,8 +261,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 255,
     "stops": 0,
-    "price_inr": 12400,
-    "source": "offline_agent"
+    "price_inr": 12400
   },
   {
     "airline": "Singapore Airlines",
@@ -295,8 +273,7 @@
     "arrive_day_offset": 1,
     "duration_minutes": 260,
     "stops": 0,
-    "price_inr": 21800,
-    "source": "online_agent"
+    "price_inr": 21800
   },
   {
     "airline": "IndiGo",
@@ -308,8 +285,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 265,
     "stops": 0,
-    "price_inr": 14100,
-    "source": "online_agent"
+    "price_inr": 14100
   },
   {
     "airline": "Air India",
@@ -321,8 +297,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 270,
     "stops": 0,
-    "price_inr": 16300,
-    "source": "offline_agent"
+    "price_inr": 16300
   },
   {
     "airline": "Singapore Airlines",
@@ -334,8 +309,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 270,
     "stops": 0,
-    "price_inr": 22400,
-    "source": "online_agent"
+    "price_inr": 22400
   },
   {
     "airline": "IndiGo",
@@ -347,8 +321,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 275,
     "stops": 0,
-    "price_inr": 14600,
-    "source": "offline_agent"
+    "price_inr": 14600
   },
   {
     "airline": "Emirates",
@@ -360,8 +333,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 245,
     "stops": 0,
-    "price_inr": 18600,
-    "source": "online_agent"
+    "price_inr": 18600
   },
   {
     "airline": "IndiGo",
@@ -373,8 +345,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 250,
     "stops": 0,
-    "price_inr": 13900,
-    "source": "offline_agent"
+    "price_inr": 13900
   },
   {
     "airline": "Air India",
@@ -386,8 +357,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 585,
     "stops": 0,
-    "price_inr": 48500,
-    "source": "online_agent"
+    "price_inr": 48500
   },
   {
     "airline": "British Airways",
@@ -399,8 +369,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 590,
     "stops": 0,
-    "price_inr": 56800,
-    "source": "online_agent"
+    "price_inr": 56800
   },
   {
     "airline": "Virgin Atlantic",
@@ -412,8 +381,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 595,
     "stops": 0,
-    "price_inr": 52300,
-    "source": "offline_agent"
+    "price_inr": 52300
   },
   {
     "airline": "Emirates",
@@ -425,8 +393,7 @@
     "arrive_day_offset": 0,
     "duration_minutes": 920,
     "stops": 1,
-    "price_inr": 41200,
-    "source": "online_agent"
+    "price_inr": 41200
   },
   {
     "airline": "Air India",
@@ -438,8 +405,7 @@
     "arrive_day_offset": 1,
     "duration_minutes": 520,
     "stops": 0,
-    "price_inr": 51200,
-    "source": "online_agent"
+    "price_inr": 51200
   },
   {
     "airline": "British Airways",
@@ -451,7 +417,6 @@
     "arrive_day_offset": 1,
     "duration_minutes": 525,
     "stops": 0,
-    "price_inr": 58900,
-    "source": "online_agent"
+    "price_inr": 58900
   }
 ]

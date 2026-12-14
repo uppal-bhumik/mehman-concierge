@@ -10,7 +10,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 - Reads trip requests in English and Hinglish ("Delhi se Dubai 20 Jan, 2 log, 40k budget")
 - Asks only for the details that are missing, and remembers the trip between messages
 - Suggests the three best flights, ranked by price and stops
-- Runs in the terminal, with adapters for the WhatsApp Cloud API and the Vonage sandbox
+- Runs in the terminal, with a webhook for the WhatsApp Cloud API
 
 ## Planned
 
@@ -53,6 +53,6 @@ app/
   store.py           each user's trip so far
   agent/             understand the message, decide what's next, write the reply
   travel/            flight search and mock data (stays and transfers come next)
-  whatsapp/          one adapter per provider: Meta Cloud API, Vonage sandbox
+  whatsapp/          receives and sends messages through the WhatsApp Cloud API
 tests/
 ```
