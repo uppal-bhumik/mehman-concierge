@@ -74,7 +74,7 @@ def test_state_from_an_older_version_starts_fresh_instead_of_crashing(path):
 # ---------- the person ----------
 
 
-def test_facts_and_past_trips_outlive_new_trip(path, script):
+def test_facts_and_past_trips_are_kept_after_new_trip(path, script):
     book_goa(path, script)
     store = MemoryStore(path)
     handle_message("u1", "new trip", store)
