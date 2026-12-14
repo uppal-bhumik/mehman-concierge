@@ -6,8 +6,7 @@ Type 'new trip' to start over, 'quit' to exit.
 
 import sys
 
-from app.agent.conversation import handle_message
-from app.agent.replies import WELCOME
+from app.agent.conversation import handle_message, opening
 from app.store import get_store
 
 USER_ID = "cli-user"  # on WhatsApp this will be the sender's phone number
@@ -18,7 +17,7 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
 
     store = get_store()  # the same file as last time, so it remembers you
-    print(f"Bot: {WELCOME}\n")
+    print(f"Bot: {opening(USER_ID, store)}\n")
 
     while True:
         try:

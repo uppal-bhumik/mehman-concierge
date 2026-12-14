@@ -10,12 +10,12 @@ import json
 import logging
 from datetime import date
 
-from app.agent import replies
 from app.agent.checks import check_reply
 from app.agent.llm import ask_llm
 from app.agent.prompts import CONTEXT, SYSTEM_PROMPT
 from app.agent.reviewer import review_plan
 from app.agent.tools import TOOLS, Toolbox, describe_plan
+from app.language import phrases
 from app.store import Conversation, Profile
 
 log = logging.getLogger(__name__)
@@ -70,9 +70,15 @@ def run_agent(
 
         if message is None or failed:
             continue  # it wants to see the results first, or must react to an error
+        if any(call.function.name == "search_stays" for call in answer.tool_calls or []):
+            # It wrote the reply in the same breath as the search, so without seeing the results
+            messages.append({"role": "user", "content": "[SYSTEM CHECK, not the traveller] Reply not "
+                             "sent yet. Read the stays you found, call choose_stay if they asked for "
+                             "a swap, then reply."})
+            continue
 
         problems = check_reply(message, "\n".join(facts), changed=toolbox.changed_anything(),
-                               booked=conversation.booking is not None)
+                               booked=conversation.booking is not None, language=toolbox.say)
         if not problems and not reviewed and toolbox.shown == "the plan":
             reviewed = True  # one opinion per message: advice, not an endless debate
             advice = review_plan(conversation)
@@ -85,7 +91,7 @@ def run_agent(
         if not problems:
             log.info("Replied after %d LLM call(s)", round_number)
             conversation.remember(text, message, toolbox.shown)
-            return compose(message, toolbox.card)
+            return compose(toolbox, message)
 
         log.warning("Reply rejected: %s", problems)
         rejections += 1
@@ -96,7 +102,7 @@ def run_agent(
 
     # Out of chances. The card comes from our data, so it is safe without the model's words.
     conversation.remember(text, "", toolbox.shown)
-    return toolbox.card or replies.CANT_UNDERSTAND
+    return compose(toolbox, "")
 
 
 def describe_state(conversation: Conversation, today: date, profile: Profile, past_trips: list) -> str:
@@ -107,6 +113,7 @@ def describe_state(conversation: Conversation, today: date, profile: Profile, pa
         plan=json.dumps(plan, ensure_ascii=False) if plan else "none yet",
         shown=conversation.last_shown,
         booking=describe_booking(conversation),
+        language=phrases(profile.language).for_model,
         person=json.dumps({name: fact.value for name, fact in profile.facts.items()},
                           ensure_ascii=False) if profile.facts else "nothing yet",
         past=", ".join(f"{t['destination']} ({t['start_date']})" for t in past_trips) or "none",
@@ -126,6 +133,7 @@ def read_reply(arguments: str) -> str:
         return ""
 
 
-def compose(message: str, card: str | None) -> str:
-    """The model's friendly line on top, our facts below."""
-    return "\n\n".join(part for part in (message.strip(), card) if part) or replies.CANT_UNDERSTAND
+def compose(toolbox: Toolbox, message: str) -> str:
+    """The model's friendly line on top, our facts below, both in the traveller's language."""
+    parts = [part for part in (message.strip(), toolbox.card) if part]
+    return "\n\n".join(parts) or toolbox.say("cant_understand")

@@ -24,6 +24,7 @@ from typing import Iterator, Literal
 from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
+from app.language import LanguageCode
 from app.models import Booking, FlightChange, Itinerary, Quote, Trip
 
 log = logging.getLogger(__name__)
@@ -56,6 +57,8 @@ class Conversation(BaseModel):
     reviewed: str | None = None  # what the reviewer last saw, so it isn't asked twice
     quote: Quote | None = None  # waiting for a yes
     booking: Booking | None = None
+    choosing_language: bool = False  # we just showed the language menu again
+    waiting: str | None = None  # what they asked before picking a language
     last_shown: str = "nothing"  # "stays: Coral Cove Resort, ...", so "the first one" makes sense
     history: list[dict[str, str]] = []  # [{"role": "user", "content": "..."}, ...]
 
@@ -71,7 +74,7 @@ class Conversation(BaseModel):
 
 # What we may remember about a person between trips. A fixed list, so the model can't
 # quietly collect anything else (DPDP Act: keep only what the service needs).
-FactName = Literal["home_city", "diet", "language", "budget_style", "usual_companions"]
+FactName = Literal["home_city", "diet", "budget_style", "usual_companions"]
 
 
 class Fact(BaseModel):
@@ -81,6 +84,7 @@ class Fact(BaseModel):
 
 
 class Profile(BaseModel):
+    language: LanguageCode | None = None  # they choose it; None = we haven't asked yet
     facts: dict[FactName, Fact] = {}
 
 

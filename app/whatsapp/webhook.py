@@ -17,15 +17,13 @@ from dataclasses import dataclass
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 
 from app.agent.conversation import handle_message
-from app.agent.replies import BUSY
 from app.config import get_settings
+from app.language import phrases
 from app.store import get_store, hide
 from app.whatsapp.client import WhatsAppError, send_text
 
 log = logging.getLogger(__name__)
 router = APIRouter()
-
-NOT_TEXT_REPLY = "I can only read text messages for now 🙏 Please type your trip details."
 
 
 @dataclass
@@ -73,11 +71,7 @@ def process(message: IncomingMessage) -> None:
     """Runs after the 200 has been sent: think, then reply."""
     log.info("Message from %s", hide(message.sender))  # no text or full number in the logs
     try:
-        if message.text is None:
-            reply = NOT_TEXT_REPLY
-        else:
-            reply = handle_message(message.sender, message.text, get_store())
-        send_text(message.sender, reply)
+        send_text(message.sender, handle_message(message.sender, message.text, get_store()))
     except WhatsAppError as e:
         log.error("Could not send reply to %s: %s", hide(message.sender), e)
     except Exception:
@@ -91,7 +85,7 @@ def process(message: IncomingMessage) -> None:
 def try_to_apologise(to: str) -> None:
     """Our bug, but silence would be worse."""
     try:
-        send_text(to, BUSY)
+        send_text(to, phrases(get_store().get_profile(to).language)("busy"))
     except WhatsAppError as e:
         log.error("Could not send the apology either: %s", e)
 

@@ -4,6 +4,17 @@ import json
 
 from openai.types.chat import ChatCompletionMessage
 
+from app.language import phrases
+from app.store import Conversation, MemoryStore, Profile
+
+EN = phrases("en")
+
+
+def speaks(store: MemoryStore, user_id: str, language: str = "en") -> MemoryStore:
+    """Someone who has already chosen a language, so the test can get to the point."""
+    store.save(user_id, Conversation(), Profile(language=language))
+    return store
+
 
 def tools(*calls) -> ChatCompletionMessage:
     """The model asking for tools: tools(("update_trip", {"travellers": 3}), ...)."""

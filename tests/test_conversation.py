@@ -5,18 +5,20 @@ Run: python -m pytest tests/test_conversation.py -v
 """
 
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
 from app.agent import llm, orchestrator
 from app.agent.conversation import handle_message
 from app.agent.llm import LLMUnavailable
-from app.agent.replies import BUSY, CANT_UNDERSTAND, WELCOME, inr
+from app.agent.replies import inr
 from app.agent.tools import TOOLS
 from app.models import Trip, TripUpdate
 from app.store import MemoryStore
-from tests.fakes import FakeLLM, reply, tools
+from tests.fakes import EN, FakeLLM, reply, speaks, tools
+
+BUSY, CANT_UNDERSTAND, WELCOME = EN("busy"), EN("cant_understand"), EN("welcome")
 
 GOA = dict(origin="Delhi", destination="Goa", depart_date="2027-01-20", nights=3, travellers=5)
 FLIGHTS_ONLY = dict(needs=["flights"], origin="Delhi", destination="Dubai", trip_type="one_way",
@@ -25,7 +27,7 @@ FLIGHTS_ONLY = dict(needs=["flights"], origin="Delhi", destination="Dubai", trip
 
 @pytest.fixture
 def store(tmp_path):
-    return MemoryStore(tmp_path / "test.db")
+    return speaks(MemoryStore(tmp_path / "test.db"), "u1")
 
 
 @pytest.fixture
@@ -78,6 +80,16 @@ def test_several_tools_for_one_message(store, script):
     assert "Top" not in answer  # the final plan, not the list it looked at on the way
 
 
+def test_reply_written_before_seeing_the_search_results_is_not_sent(store, script):
+    after(store, script, GOA)
+    model = script(tools(("search_stays", {"tag": "beach", "cheapest_first": True}),
+                         ("reply", {"message": "Done!"})),
+                   tools(("choose_stay", {"name": "Palm & Tide Hostel"})), reply("Hostel it is"))
+    answer = handle_message("u1", "beach ke paas sabse sasta rakho", store)
+    assert "Reply not sent yet" in model.seen[1]
+    assert answer.startswith("Hostel it is") and "Palm & Tide Hostel" in answer
+
+
 def test_chosen_stay_survives_other_changes_but_not_a_new_budget(store, script):
     after(store, script, GOA)
     script(tools(("choose_stay", {"name": "Coral Cove Resort"}), ("reply", {"message": "ok"})))
@@ -96,6 +108,15 @@ def test_missing_details_are_asked_together(store, script):
     answer = handle_message("u1", "Delhi se Dubai", store)
     for part in ("Delhi → Dubai", "Which date does it start?", "How many people", "how many nights?"):
         assert part in answer
+
+
+def test_date_in_the_past_is_sent_back_and_nothing_is_saved(store, script):
+    """The real model once turned '5 Feb' into last February."""
+    model = script(tools(("update_trip", {**GOA, "depart_date": "2026-01-20"})),
+                   tools(("update_trip", GOA)), reply("Ready!"))
+    answer = handle_message("u1", "20 Jan", store, today=date(2026, 12, 14))
+    assert "is in the past" in model.seen[1] and "20 Jan → 23 Jan" in answer
+    assert store.get("u1").trip.depart_date == date(2027, 1, 20)
 
 
 def test_hotel_request_never_asks_about_flights(store, script):
@@ -126,7 +147,7 @@ def test_flights_only_shows_options(store, script):
     script(tools(("update_trip", FLIGHTS_ONLY)), reply("Flights:"))
     answer = handle_message("u1", "...", store)
     assert "Top 3 options" in answer and "₹23,600" in answer  # 11,800 x 2 travellers
-    assert "*2. ₹19,800* total for 2 · 💰 cheapest" in answer  # ranked below: it has a stop
+    assert "*2. ₹19,800* total for 2 travellers · 💰 cheapest" in answer  # ranked below: it has a stop
 
 
 # ---------- plans change: flight delays ----------
@@ -422,6 +443,7 @@ def test_new_trip_resets(store, script):
 
 
 def test_users_do_not_share_state(store, script):
+    speaks(store, "alice"), speaks(store, "bob")
     script(tools(("update_trip", {"origin": "Delhi"}), ("reply", {"message": "ok"})),
            tools(("update_trip", {"origin": "Mumbai"}), ("reply", {"message": "ok"})))
     handle_message("alice", "Delhi se", store)

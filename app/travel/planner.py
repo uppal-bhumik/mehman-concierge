@@ -28,6 +28,15 @@ AFTER_LANDING = {"domestic": timedelta(minutes=30), "international": timedelta(m
 BEFORE_FLIGHT = {"domestic": timedelta(hours=2), "international": timedelta(hours=3)}
 
 
+# Words the planner adds itself. Each has a translation in app/phrases/.
+ARRIVE, HEAD_HOME, FREE_DAY = "Arrive", "Head home", "Free day"
+CHECK_IN, CHECK_IN_AT_NIGHT = "Check in", "Check in and sleep in"
+DINNER, RELAX = "Dinner and rest", "Relax or revisit a favourite"
+CHECK_OUT, BREAKFAST, LAST_SHOPPING = "Check out", "Breakfast and check out", "Last shopping and lunch"
+PLANNER_WORDS = [ARRIVE, HEAD_HOME, FREE_DAY, CHECK_IN, CHECK_IN_AT_NIGHT, DINNER, RELAX, CHECK_OUT,
+                 BREAKFAST, LAST_SHOPPING]
+
+
 def plannable_places() -> list[str]:
     """Places where we can plan a whole trip, not just a flight."""
     return sorted({s.place for s in load_stays()})
@@ -178,11 +187,11 @@ def plan_days(plan: Itinerary) -> list[ItineraryDay]:
         if day == first:
             days.append(arrival_plan(day, plan, ideas["evening"]))
             if day == last and leave:  # there and back in a day
-                days[0].activities.append(f"Leave for the airport at {leave:%H:%M}")
+                days[0].leave_at = leave
         elif day == last:
             days.append(departure_plan(day, leave))
         else:
-            theme = next(themes, {"title": "Free day", "activities": ["Relax or revisit a favourite"]})
+            theme = next(themes, {"title": FREE_DAY, "activities": [RELAX]})
             days.append(ItineraryDay(day=day, **theme))
         day += timedelta(days=1)
     return days
@@ -192,16 +201,16 @@ def arrival_plan(day: date, plan: Itinerary, evening: str) -> ItineraryDay:
     landed = plan.flights.outbound.arrive_time.time() if plan.flights else None
     late = landed is not None and landed >= time(18, 0)
     before_dawn = landed is not None and landed < time(5, 0)
-    activities = ["Check in and sleep in" if before_dawn else "Check in"] if plan.stay else []
-    activities.append("Dinner and rest" if late else evening)
-    return ItineraryDay(day=day, title="Arrive", activities=activities)
+    activities = [CHECK_IN_AT_NIGHT if before_dawn else CHECK_IN] if plan.stay else []
+    activities.append(DINNER if late else evening)
+    return ItineraryDay(day=day, title=ARRIVE, activities=activities)
 
 
 def departure_plan(day: date, leave: datetime | None) -> ItineraryDay:
     if leave is None:
-        activities = ["Breakfast and check out"]
+        activities = [BREAKFAST]
     elif leave.time() >= time(14, 0):
-        activities = ["Check out", "Last shopping and lunch", f"Leave for the airport at {leave:%H:%M}"]
+        activities = [CHECK_OUT, LAST_SHOPPING]
     else:
-        activities = [f"Leave for the airport at {leave:%H:%M}"]
-    return ItineraryDay(day=day, title="Head home", activities=activities)
+        activities = [CHECK_OUT]
+    return ItineraryDay(day=day, title=HEAD_HOME, activities=activities, leave_at=leave)

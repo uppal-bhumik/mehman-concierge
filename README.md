@@ -22,7 +22,10 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
   new times, and says if a day out no longer fits
 - **Remembers people, with their say:** home city, food and past trips carry over to the next trip.
   *my details* shows what is stored and why, *forget me* deletes all of it
-- Reads English and Hinglish, asks only for missing details, and remembers the trip between messages
+- **Seven languages:** asks which one you want first, keeps the whole chat in it, and remembers it for
+  next time. English, Hindi, Hinglish, Gujarati, Marathi, Punjabi and Tamil. Type *language* or just ask
+  to switch. Code checks that the model wrote in the right script
+- Asks only for missing details, and remembers the trip between messages
 - Covers Goa, Jaipur, Manali, Dubai and Bali (plus flights to Bangkok, Singapore and London)
 - Runs in the terminal, with a webhook for the WhatsApp Cloud API
 
@@ -30,7 +33,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 
 - **Screenshot or PDF to trip:** send a ticket, get transfers, hotel check-in and an itinerary
 - **Group planning:** collect everyone's dates and budgets, spot conflicts, split the cost
-- **Regional languages and voice notes:** reply in the traveller's own language and script
+- **Voice notes:** understand spoken messages in the same languages
 
 ## Real vs simulated
 
@@ -40,6 +43,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 | Flights and prices | **Mock data**, in `app/travel/mock_flights.json` |
 | Stays and airport rides | **Mock data**, invented hotels and prices |
 | Day-by-day ideas | Hand-written list of real sights. Opening hours aren't checked |
+| Translations | Real, but **not yet checked by native speakers**. Machine translated, then corrected by AI. Code fills in every price and time |
 | Flight delays | Told to us by the traveller. No live flight tracking |
 | Booking | **Simulated.** No airline, hotel or payment is contacted |
 | Memory | Real: SQLite file in `data/`. Survives restarts; one server process only |
@@ -67,9 +71,13 @@ app/
   main.py            FastAPI app, connects the webhook routes
   config.py          settings from .env
   models.py          Pydantic shapes shared by every part
+  language.py        the chosen language: fixed texts, and words like yes and no
+  phrases/           one file per language
   store.py           memory in SQLite: chats, people, bookings, seen messages
   agent/             orchestrator (the agent loop), its tools, the three checkpoints, reply templates
   travel/            trip planner, places, plus mock flights, stays, rides and activities
   whatsapp/          receives and sends messages through the WhatsApp Cloud API
+scripts/
+  translate_phrases.py   fills in missing translations, for adding texts or a language
 tests/
 ```

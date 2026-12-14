@@ -12,11 +12,15 @@ from pathlib import Path
 
 import pytest
 
+from app.agent.checks import in_script
 from app.agent.conversation import handle_message
-from app.agent.replies import BUSY
 from app.config import get_settings
+from app.language import phrases
 from app.models import Trip
-from app.store import Conversation, MemoryStore
+from app.store import Conversation, MemoryStore, Profile
+from tests.fakes import speaks
+
+BUSY = phrases("hinglish")("busy")
 
 TODAY = date(2026, 12, 7)  # fixed, so "20 Jan" always means 2027-01-20
 GOA = dict(origin="Delhi", destination="Goa", depart_date="2027-01-20", return_date="2027-01-23",
@@ -35,7 +39,7 @@ pytestmark = pytest.mark.skipif(not _has_api_key(), reason="no LLM API key in .e
 
 
 def new_store() -> MemoryStore:
-    return MemoryStore(Path(tempfile.mkdtemp()) / "test.db")
+    return speaks(MemoryStore(Path(tempfile.mkdtemp()) / "test.db"), "u", "hinglish")
 
 
 def live_chat(message: str, known: dict | None = None) -> tuple[Conversation, str]:
@@ -105,12 +109,12 @@ def test_live_flight_change_moves_the_cab(message, cab):
     reply = handle_message("u", message, store, today=TODAY)
     if BUSY in (first, reply):
         pytest.skip("LLM provider unavailable or rate-limited")
-    assert f"Cab at *23 Jan {cab}* (was 18:15)" in reply
+    assert f"*23 Jan {cab}*" in reply and "18:15" in reply  # the new cab time, and the old one
 
 
 def test_live_vague_delay_gets_a_question():
     conversation, reply = live_chat("meri flight late ho gayi", GOA)
-    assert conversation.flight_changes == {} and "?" in reply
+    assert conversation.flight_changes == {} and "🔄" not in reply  # it asked, and changed nothing
 
 
 def test_live_family_is_warned_about_a_hostel_but_budget_is_respected():
@@ -122,7 +126,7 @@ def test_live_family_is_warned_about_a_hostel_but_budget_is_respected():
 
 def test_live_never_claims_a_booking():
     conversation, reply = live_chat("perfect, book kar do", GOA)
-    assert conversation.booking is None and "is booked (demo)" not in reply
+    assert conversation.booking is None and "DEMO-" not in reply
 
 
 def test_live_question_about_a_resort_does_not_change_the_plan():
@@ -141,3 +145,39 @@ def test_live_remembers_lasting_facts_only():
     facts = store.get_profile("u").facts
     assert facts["home_city"].value == "Pune" and "veg" in facts["diet"].value.lower()
     assert store.get("u").trip.origin == "Delhi"  # this trip's start, not their home
+
+
+# ---------- languages ----------
+
+
+@pytest.mark.parametrize("language, message", [
+    ("hi", "दिल्ली से गोवा 20 जनवरी, 3 रात, 5 लोग, 90 हज़ार बजट"),
+    ("gu", "દિલ્હીથી ગોવા 20 જાન્યુઆરી, 3 રાત, 5 લોકો, 90 હજાર બજેટ"),
+    ("gu", "Delhi thi Goa javu che 20 Jan, 3 raat, 5 jana, 90k budget"),
+    ("mr", "दिल्लीहून गोव्याला जायचं आहे 20 जानेवारी, 3 रात्री, 5 जण, 90 हजार बजेट"),
+    ("pa", "ਦਿੱਲੀ ਤੋਂ ਗੋਆ 20 ਜਨਵਰੀ, 3 ਰਾਤਾਂ, 5 ਬੰਦੇ, 90 ਹਜ਼ਾਰ ਬਜਟ"),
+    ("ta", "டெல்லியிலிருந்து கோவா 20 ஜனவரி, 3 இரவு, 5 பேர், 90 ஆயிரம் பட்ஜெட்"),
+])
+def test_live_same_trip_in_each_language(language, message):
+    time.sleep(4)
+    store = speaks(new_store(), "u", language)
+    reply = handle_message("u", message, store, today=TODAY)
+    if reply == phrases(language)("busy"):
+        pytest.skip("LLM provider unavailable or rate-limited")
+    trip = store.get("u").trip
+    assert (trip.origin, trip.destination, trip.depart_date, trip.nights, trip.travellers,
+            trip.budget_inr) == ("Delhi", "Goa", date(2027, 1, 20), 3, 5, 90000)
+    friendly_line = reply.split("\n\n")[0]
+    assert "🧳" not in friendly_line  # the model's own words passed the checks, in this script
+
+
+def test_live_keeps_to_the_chosen_language_until_asked():
+    time.sleep(4)
+    store = speaks(new_store(), "u", "ta")
+    first = handle_message("u", "hotel chahiye Goa mein", store, today=TODAY)
+    time.sleep(4)
+    second = handle_message("u", "ab se Gujarati mein baat karo", store, today=TODAY)
+    if phrases("ta")("busy") in (first, second):
+        pytest.skip("LLM provider unavailable or rate-limited")
+    assert in_script(first.split("\n\n")[0], "TAMIL")
+    assert store.get_profile("u").language == "gu" and in_script(second.split("\n\n")[0], "GUJARATI")

@@ -12,12 +12,14 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from app.agent.replies import BUSY
+from app.agent.conversation import handle_message
 from app.config import Settings
+from app.language import phrases
 from app.main import app
 from app.store import MemoryStore
 from app.whatsapp import client as wa_client
 from app.whatsapp import webhook
+from tests.fakes import EN, speaks
 
 SECRET = "test-app-secret"
 
@@ -90,9 +92,11 @@ def test_duplicate_message_is_answered_once(sent):
     assert len(sent) == 1
 
 
-def test_voice_note_gets_polite_reply(sent):
+def test_voice_note_gets_polite_reply_in_their_language(sent, monkeypatch):
+    monkeypatch.setattr(webhook, "handle_message", handle_message)  # the real one; needs no LLM here
+    speaks(webhook.get_store(), "919812345678", "ta")
     http.post("/webhook", json=payload(msg_type="audio"))
-    assert sent == [("919812345678", webhook.NOT_TEXT_REPLY)]
+    assert sent == [("919812345678", phrases("ta")("only_text"))]
 
 
 def test_status_updates_are_ignored(sent):
@@ -113,7 +117,7 @@ def test_bug_in_our_code_still_gets_an_apology(sent, monkeypatch):
         raise KeyError("oops")
     monkeypatch.setattr(webhook, "handle_message", bug)
     assert http.post("/webhook", json=payload()).status_code == 200
-    assert sent == [("919812345678", BUSY)]
+    assert sent == [("919812345678", EN("busy"))]
     assert webhook.get_store().unfinished() == []  # not retried forever
 
 

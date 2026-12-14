@@ -264,6 +264,7 @@ class ItineraryDay(BaseModel):
     day: date
     title: str  # "Old Goa and Panjim"
     activities: list[str] = []
+    leave_at: datetime | None = None  # when to leave for the airport, on the day they fly
 
 
 class Itinerary(BaseModel):

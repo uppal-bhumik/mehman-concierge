@@ -9,16 +9,17 @@ import pytest
 
 from app.agent import orchestrator
 from app.agent.conversation import handle_message
-from app.agent.replies import FORGOTTEN
 from app.models import Trip
 from app.store import Conversation, Fact, MemoryStore, Profile
-from tests.fakes import FakeLLM, reply, tools
+from tests.fakes import EN, FakeLLM, reply, speaks, tools
 
 GOA = dict(origin="Delhi", destination="Goa", depart_date="2027-01-20", nights=3, travellers=5)
 
 
 @pytest.fixture
 def path(tmp_path):
+    """A database in which u1 has already chosen English."""
+    speaks(MemoryStore(tmp_path / "test.db"), "u1")
     return tmp_path / "test.db"
 
 
@@ -66,7 +67,7 @@ def test_old_conversations_expire(path):
 def test_state_from_an_older_version_starts_fresh_instead_of_crashing(path):
     store = MemoryStore(path)
     with sqlite3.connect(path) as db:
-        db.execute("INSERT INTO conversations VALUES ('u1', ?, ?)",
+        db.execute("INSERT OR REPLACE INTO conversations VALUES ('u1', ?, ?)",
                    ('{"trip": {"travellers": "many"}}', datetime.now().isoformat()))
     assert store.get("u1") == Conversation()
 
@@ -96,7 +97,7 @@ def test_forget_me_deletes_every_row(path, script):
     store = MemoryStore(path)
     store.receive("wamid.1", "u1", "hello")
     store.save("u2", Conversation(trip=Trip(destination="Goa")))
-    assert handle_message("u1", "forget me", store) == FORGOTTEN
+    assert handle_message("u1", "forget me", store) == EN("forgotten")
     with sqlite3.connect(path) as db:
         for table in ("conversations", "users", "bookings", "messages"):
             assert db.execute(f"SELECT count(*) FROM {table} WHERE user_id = 'u1'").fetchone()[0] == 0
@@ -107,7 +108,7 @@ def test_only_listed_facts_can_be_remembered(path, script):
     store = MemoryStore(path)
     model = script(tools(("remember_fact", {"name": "religion", "value": "x"})), reply("Ok"))
     handle_message("u1", "...", store)
-    assert "error" in model.seen[1] and store.get_profile("u1") == Profile()
+    assert "error" in model.seen[1] and store.get_profile("u1").facts == {}
 
 
 def test_profile_round_trip(path):

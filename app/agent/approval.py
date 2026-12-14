@@ -11,32 +11,30 @@ import secrets
 from datetime import datetime, timedelta
 
 from app.agent import plan_reply
+from app.language import Phrases, is_command
 from app.models import Booking, Itinerary, Quote
 from app.store import Conversation
 from app.travel.planner import build_plan
 
 QUOTE_LASTS = timedelta(minutes=30)
 
-# Only clear answers. "ok" or "nice" is not permission to spend money.
-YES = {"yes", "yes please", "yes book it", "book it", "confirm", "haan", "han", "haa", "ha", "haan ji",
-       "ji haan", "हाँ", "हां", "जी हाँ", "जी हां", "हो", "હા", "ਹਾਂ", "ஆம்"}
-NO = {"no", "no thanks", "nahi", "nahin", "nahi ji", "cancel", "नहीं", "नको", "ના", "ਨਹੀਂ", "இல்லை"}
-
 
 def make_quote(plan: Itinerary) -> Quote:
     return Quote(plan=plan.model_copy(deep=True), expires_at=datetime.now() + QUOTE_LASTS)
 
 
-def answer_quote(conversation: Conversation, text: str) -> str | None:
-    """Handle a yes or no to the final price. None = it was something else, ask the agent."""
+def answer_quote(say: Phrases, conversation: Conversation, text: str) -> str | None:
+    """Handle a yes or no to the final price. None = it was something else, ask the agent.
+
+    Only clear answers count, in any of our languages: "ok" or "nice" is not permission to
+    spend money. The exact words are in app/phrases/, under "commands".
+    """
     if conversation.quote is None:
         return None
-    answer = " ".join(text.casefold().strip(" .!👍🙏✅").split())
-
-    if answer in NO:
+    if is_command("no", text):
         conversation.quote = None
-        return "Okay, nothing is booked. Tell me what you'd like to change."
-    if answer not in YES:
+        return say("not_booked")
+    if not is_command("yes", text):
         return None
 
     # Look again before booking: prices may have moved since we showed them
@@ -45,8 +43,8 @@ def answer_quote(conversation: Conversation, text: str) -> str | None:
     expired = datetime.now() > quoted.expires_at
     if expired or fresh.total_price_inr != quoted.plan.total_price_inr:
         conversation.plan, conversation.quote = fresh, make_quote(fresh)
-        reason = "That price was shown a while ago" if expired else "The price has changed"
-        return f"{reason}, so please check it once more.\n\n{plan_reply.show_quote(fresh)}"
+        reason = say("price_old" if expired else "price_changed")
+        return f"{reason}\n\n{plan_reply.show_quote(say, fresh)}"
 
     conversation.quote = None
     conversation.booking = Booking(
@@ -54,4 +52,4 @@ def answer_quote(conversation: Conversation, text: str) -> str | None:
         booked_at=datetime.now(),
         total_price_inr=quoted.plan.total_price_inr,
     )
-    return plan_reply.show_booking(quoted.plan, conversation.booking)
+    return plan_reply.show_booking(say, quoted.plan, conversation.booking)
