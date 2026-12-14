@@ -13,6 +13,8 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
   how far over the cheapest plan is
 - **Plans only what you need:** "hotel chahiye" never gets asked about flights
 - Times the pickup to the landing, and the drop-off to the flight home
+- **An agent, not one LLM call:** a model decides which tools to use, so one message can change the
+  dates *and* swap the hotel. Code checks every plan and every number before anything is sent
 - Reads English and Hinglish, asks only for missing details, and remembers the trip between messages
 - Covers Goa, Jaipur, Manali, Dubai and Bali (plus flights to Bangkok, Singapore and London)
 - Runs in the terminal, with a webhook for the WhatsApp Cloud API
@@ -28,7 +30,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 
 | Part | Status |
 |---|---|
-| Understanding messages (LLM) | Real |
+| Understanding messages and choosing tools (LLM) | Real |
 | Flights and prices | **Mock data**, in `app/travel/mock_flights.json` |
 | Stays and airport rides | **Mock data**, invented hotels and prices |
 | Day-by-day ideas | Hand-written list of real sights. Opening hours aren't checked |
@@ -59,7 +61,7 @@ app/
   config.py          settings from .env
   models.py          Pydantic shapes shared by every part
   store.py           each user's trip so far
-  agent/             understand the message, decide what's next, write the reply
+  agent/             orchestrator (the agent loop), its tools, the facts checks, reply templates
   travel/            trip planner, places, plus mock flights, stays, rides and activities
   whatsapp/          receives and sends messages through the WhatsApp Cloud API
 tests/

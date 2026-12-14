@@ -30,8 +30,8 @@ def plannable_places() -> list[str]:
     return sorted({s.place for s in load_stays()})
 
 
-def build_plan(trip: Trip) -> Itinerary:
-    """The best single plan for a complete trip."""
+def build_plan(trip: Trip, stay_id: str | None = None) -> Itinerary:
+    """The best single plan for a complete trip. `stay_id` fixes the stay they picked."""
     if not trip.is_complete():
         raise ValueError(f"Trip is missing: {trip.missing_fields()}")
 
@@ -41,7 +41,7 @@ def build_plan(trip: Trip) -> Itinerary:
     plans = [
         assemble(trip, flight, stay)
         for flight in flights or [None]
-        for stay in stays_for(trip, flight) or [None]
+        for stay in stays_for(trip, flight, stay_id) or [None]
     ]
     plan = choose(plans)
     plan.days = plan_days(plan) if trip.wants("itinerary") else []
@@ -79,11 +79,14 @@ def arrival_day(trip: Trip, flights: FlightOption | None) -> date:
     return flights.outbound.arrive_time.date() if flights else trip.depart_date
 
 
-def stays_for(trip: Trip, flights: FlightOption | None) -> list[StayOption]:
+def stays_for(
+    trip: Trip, flights: FlightOption | None, stay_id: str | None = None
+) -> list[StayOption]:
     if not trip.wants("stay"):
         return []
     nights = (trip.end_date() - arrival_day(trip, flights)).days
-    return stay_options(trip.destination, trip.travellers, nights) if nights > 0 else []
+    options = stay_options(trip.destination, trip.travellers, nights) if nights > 0 else []
+    return [o for o in options if stay_id in (None, o.stay.stay_id)]
 
 
 def rides_for(trip: Trip, flights: FlightOption | None) -> list[Ride]:

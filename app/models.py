@@ -1,7 +1,7 @@
 """Pydantic shapes shared by every part of the app.
 
 These models are the *contract* between the pieces:
-- the LLM extractor must produce a valid TripUpdate
+- the model's trip changes must be a valid TripUpdate
 - the searches must return valid flights, stays and transfers
 If any part breaks the contract, Pydantic raises a clear error at the boundary.
 
@@ -60,6 +60,7 @@ class Trip(BaseModel):
     budget_inr: int | None = Field(
         default=None, gt=0, description="Total budget for all travellers, in INR."
     )
+    budget_per_person_inr: int | None = Field(default=None, gt=0)  # "18k each"
 
     @field_validator("needs")
     @classmethod
@@ -78,6 +79,9 @@ class Trip(BaseModel):
             self.nights = (self.return_date - self.depart_date).days  # real dates win
         if self.return_date and self.trip_type == "one_way":
             raise ValueError("a one_way trip cannot have a return_date")
+        if self.budget_per_person_inr and self.travellers:
+            # Kept per person, so the total follows when "5 log" becomes "3 log"
+            self.budget_inr = self.budget_per_person_inr * self.travellers
         return self
 
     def wants(self, need: Need) -> bool:
@@ -118,7 +122,7 @@ class Trip(BaseModel):
 
 
 class TripUpdate(Trip):
-    """What the LLM returns for one message: a trip, plus fields the user took back.
+    """What one message changes: new values, plus fields the user took back.
 
     null is ambiguous: it could mean "not mentioned" or "remove it". `clear` makes
     removal explicit, so "budget hata do" works and silence never erases anything.

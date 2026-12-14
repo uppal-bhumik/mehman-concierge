@@ -1,0 +1,232 @@
+"""What the orchestrator is allowed to do. Each tool is plain code.
+
+The model only ASKS for a tool by name; the Toolbox runs it. So it can't touch a
+price, a date or another user's trip except through these doors.
+
+Every tool returns a small dict for the model to read. Tools that have something to
+show also set `card`: the exact text for the traveller, filled from real data.
+"""
+
+import json
+import logging
+
+from pydantic import ValidationError
+
+from app.agent import plan_reply, replies
+from app.agent.checks import check_plan
+from app.agent.merge import merge_trips
+from app.models import Itinerary, StayOption, Trip, TripUpdate
+from app.store import Conversation
+from app.travel.flights import search_flights, served_routes
+from app.travel.places import find_place
+from app.travel.planner import build_plan, plannable_places
+from app.travel.stays import load_stays, search_stays
+
+log = logging.getLogger(__name__)
+
+
+class ToolError(Exception):
+    """The tool couldn't do it. The text goes back to the model, so say how to fix it."""
+
+
+def _tool(name: str, description: str, properties: dict, required: list[str] = []) -> dict:
+    """The JSON shape the LLM API wants for one tool."""
+    parameters = {"type": "object", "properties": properties, "required": required}
+    return {"type": "function",
+            "function": {"name": name, "description": description, "parameters": parameters}}
+
+
+STAY_TAGS = sorted({tag for stay in load_stays() for tag in stay.tags})
+TRIP_FIELDS = ["needs", "origin", "destination", "trip_type", "depart_date", "return_date",
+               "nights", "travellers", "budget_inr"]
+
+TOOLS = [
+    _tool("update_trip",
+          "Record what the traveller told you, then plan the trip again. Pass ONLY what this "
+          "message changes. Also shows them the new plan, or asks for whatever is still missing.",
+          {
+              "needs": {"type": "array", "description": "Only if they narrow it down",
+                        "items": {"type": "string", "enum": ["flights", "stay", "transfers", "itinerary"]}},
+              "origin": {"type": "string", "description": "City they start from, in English"},
+              "destination": {"type": "string", "description": "City or region they go to, in English"},
+              "trip_type": {"type": "string", "enum": ["one_way", "round_trip"]},
+              "depart_date": {"type": "string", "description": "YYYY-MM-DD"},
+              "return_date": {"type": "string", "description": "YYYY-MM-DD, or hotel check-out"},
+              "nights": {"type": "integer", "description": "Length, if no return date was given"},
+              "travellers": {"type": "integer"},
+              "budget_inr": {"type": "integer", "description": "TOTAL for everyone, in rupees"},
+              "budget_per_person_inr": {"type": "integer", "description": "If they said it per person"},
+              "clear": {"type": "array", "description": "Details they took back",
+                        "items": {"type": "string", "enum": TRIP_FIELDS}},
+          }),
+    _tool("search_stays",
+          "List stays at the destination with prices, when they ask about, want to see or want to "
+          "compare hotels. Doesn't change the plan.",
+          {
+              "kind": {"type": "string", "enum": ["hostel", "homestay", "hotel", "resort"]},
+              "tag": {"type": "string", "enum": STAY_TAGS},
+              "cheapest_first": {"type": "boolean", "description": "Otherwise best rated first"},
+          }),
+    _tool("choose_stay",
+          "Put a stay into the plan and plan again. Only when they ask to switch, not when they "
+          "just ask a question. Use the exact name from search_stays or the chat.",
+          {"name": {"type": "string"}}, ["name"]),
+    _tool("show_plan", "Show the current plan again, unchanged.", {}),
+    _tool("reply",
+          "Finish. Send this short message, with the latest plan or list added below it by the system.",
+          {"message": {"type": "string"}}, ["message"]),
+]
+
+
+class Toolbox:
+    """Runs tools for one incoming message."""
+
+    def __init__(self, conversation: Conversation) -> None:
+        self.conversation = conversation
+        self._start = (conversation.trip, conversation.stay_id)
+        self.card: str | None = None  # what the traveller will see under the reply
+        self.shown: str | None = None  # the same in a few words, for the next message
+
+    def run(self, name: str, arguments: str) -> dict:
+        """Run one tool. Mistakes come back as {"error": ...} so the model can fix them."""
+        tool = {"update_trip": self.update_trip, "search_stays": self.search_stays,
+                "choose_stay": self.choose_stay, "show_plan": self.plan}.get(name)
+        if tool is None:
+            return {"error": f"there is no tool called {name}"}
+        try:
+            return tool(**json.loads(arguments or "{}"))
+        except ValidationError as e:
+            return {"error": short_error(e)}
+        except (ToolError, TypeError, json.JSONDecodeError) as e:
+            return {"error": str(e)}
+
+    def _show(self, card: str, in_short: str) -> None:
+        """Only the latest card is sent: a list it looked at on the way is not shown."""
+        self.card, self.shown = card, in_short
+
+    def changed_anything(self) -> bool:
+        """Did this message really change the trip? Used to catch false "I've updated it"s."""
+        return (self.conversation.trip, self.conversation.stay_id) != self._start
+
+    # ---------- the tools ----------
+
+    def update_trip(self, **changes) -> dict:
+        before = self.conversation.trip
+        trip = merge_trips(before, TripUpdate.model_validate(changes))
+        if (trip.destination, trip.budget_inr) != (before.destination, before.budget_inr):
+            self.conversation.stay_id = None  # the stay they picked may not fit any more
+        self.conversation.trip = trip
+        return self.plan()
+
+    def search_stays(
+        self, kind: str | None = None, tag: str | None = None, cheapest_first: bool = False
+    ) -> dict:
+        trip = self.conversation.trip
+        if not (trip.destination and trip.depart_date and trip.end_date() and trip.travellers):
+            raise ToolError("need destination, dates and travellers first: call update_trip")
+        options = search_stays(trip.destination, trip.travellers, nights_of(trip),
+                               kind=kind, tag=tag, cheapest_first=cheapest_first)
+        if not options:
+            wanted = " ".join(filter(None, (tag, kind)))
+            raise ToolError(f"no {wanted} stays in {trip.destination}. Tell them, or search wider")
+        self._show(plan_reply.show_stays(trip, options), "stays: " + names(options))
+        return {"stays": [describe_stay(o) | {"tags": o.stay.tags} for o in options]}
+
+    def choose_stay(self, name: str) -> dict:
+        here = [s for s in load_stays() if s.place == self.conversation.trip.destination]
+        match = next((s for s in here if s.name.casefold() == name.strip().casefold()), None)
+        if match is None:
+            raise ToolError(f"no stay called {name!r} here. Choose from: {[s.name for s in here]}")
+        self.conversation.stay_id = match.stay_id
+        return self.plan()
+
+    def plan(self) -> dict:
+        """Work out what to show for the trip as it stands now."""
+        trip = self.conversation.trip
+        self.conversation.plan = None  # the old plan may no longer match the trip
+
+        if trip.destination and not find_place(trip.destination):
+            self._show(plan_reply.not_covered(trip.destination, plannable_places()), "not covered")
+            return {"not_covered": trip.destination, "covered": plannable_places()}
+
+        missing = trip.missing_fields()
+        if missing:
+            self._show(replies.ask_for_missing(trip, missing), "questions: " + ", ".join(missing))
+            return {"asked_traveller_for": missing}
+
+        if trip.needs == ["flights"]:
+            return self._offer_flights(trip)
+        if trip.needs == ["stay"] and not self.conversation.stay_id:
+            return self._offer_stays(trip)
+
+        plan = build_plan(trip, self.conversation.stay_id)
+        if not plan.total_price_inr and not plan.days:
+            route = f"{trip.origin} → {trip.destination}"
+            self._show(plan_reply.not_covered(route, plannable_places()), "not covered")
+            return {"not_covered": f"{trip.origin} to {trip.destination}"}
+
+        problems = check_plan(plan)  # checkpoint 1: never show a plan that doesn't add up
+        if problems:
+            log.error("Plan failed its checks: %s", problems)
+            self.card = self.shown = None
+            raise ToolError("this plan failed its checks: " + "; ".join(problems))
+
+        self.conversation.plan = plan
+        self._show(plan_reply.show_plan(plan), "the plan")
+        return describe_plan(plan)
+
+    def _offer_flights(self, trip: Trip) -> dict:
+        options = search_flights(trip)
+        self._show(replies.show_options(trip, options) if options
+                   else replies.no_flights(trip, served_routes()), "flights")
+        return {"shown_flights": [{"flight": o.outbound.flight_number, "total_inr": o.total_price_inr}
+                                  for o in options]}
+
+    def _offer_stays(self, trip: Trip) -> dict:
+        options = search_stays(trip.destination, trip.travellers, nights_of(trip), trip.budget_inr)
+        self._show(plan_reply.show_stays(trip, options) if options
+                   else plan_reply.not_covered(f"stays in {trip.destination}", plannable_places()),
+                   "stays: " + names(options))
+        return {"shown_stays": [describe_stay(o) for o in options]}
+
+
+# ---------- short descriptions for the model ----------
+
+
+def names(options: list[StayOption]) -> str:
+    return ", ".join(o.stay.name for o in options)
+
+
+def nights_of(trip: Trip) -> int:
+    return max(1, (trip.end_date() - trip.depart_date).days)  # a hotel sells at least one
+
+
+def describe_stay(option: StayOption) -> dict:
+    s = option.stay
+    return {"name": s.name, "area": s.area, "kind": s.kind, "rating": s.rating,
+            "total_inr": option.total_price_inr}
+
+
+def describe_plan(plan: Itinerary) -> dict:
+    flights = plan.flights and [
+        f"{f.flight_number} {f.origin} {f.depart_time:%d %b %H:%M} to {f.destination} {f.arrive_time:%H:%M}"
+        for f in (plan.flights.outbound, plan.flights.inbound) if f
+    ]
+    rides = [
+        f"{'drop to' if r.to_airport else 'pickup from'} {r.option.transfer.airport}"
+        + (f" at {r.pickup_time:%d %b %H:%M}" if r.pickup_time else "")
+        for r in plan.rides
+    ]
+    return {"total_inr": plan.total_price_inr, "per_person_inr": plan.per_person_inr,
+            "over_budget_inr": plan.over_budget_inr, "flights": flights,
+            "stay": plan.stay and describe_stay(plan.stay), "rides": rides,
+            "could_not_find": plan.unavailable}
+
+
+def short_error(e: ValidationError) -> str:
+    """Pydantic's errors in one line, e.g. 'travellers: Input should be a valid integer'."""
+    parts = []
+    for err in e.errors():
+        field = ".".join(str(p) for p in err["loc"]) or "trip"
+        parts.append(f"{field}: {err['msg']}")
+    return "; ".join(parts)

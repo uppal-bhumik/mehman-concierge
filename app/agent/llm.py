@@ -1,0 +1,32 @@
+"""The one place that talks to the LLM provider."""
+
+from functools import lru_cache
+
+from openai import APIError, OpenAI
+from openai.types.chat import ChatCompletionMessage
+
+from app.config import get_settings
+
+
+class LLMUnavailable(Exception):
+    """The LLM never answered: rate limit, network, quota. Not the user's fault."""
+
+
+@lru_cache
+def get_client() -> OpenAI:
+    settings = get_settings()
+    return OpenAI(api_key=settings.openai_api_key, base_url=settings.openai_base_url)
+
+
+def ask_llm(messages: list[dict], tools: list[dict]) -> ChatCompletionMessage:
+    """One LLM call. The answer is either text or a list of tools it wants us to run."""
+    try:
+        response = get_client().chat.completions.create(
+            model=get_settings().openai_model,
+            messages=messages,
+            tools=tools,
+            temperature=0,  # same message -> same answer, as far as possible
+        )
+    except APIError as e:
+        raise LLMUnavailable(f"LLM request failed: {e}") from e
+    return response.choices[0].message

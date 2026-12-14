@@ -56,12 +56,15 @@ def show_stays(trip: Trip, options: list[StayOption]) -> str:
     """They only asked for a hotel, so give them a choice instead of a full plan."""
     lines = [f"🏨 *{trip_summary(trip)}*", ""]
     if options[0].within_budget:
-        lines.append(f"Top {len(options)} stays:")
+        lines.append(f"Top {len(options)} stays:" if len(options) > 1 else "I found one:")
     else:
         lines.append(f"Nothing fits your {inr(trip.budget_inr)} budget 😕 Closest options:")
     for n, option in enumerate(options, start=1):
         lines += ["", f"*{n}. {inr(option.total_price_inr)}* total", *stay_lines(option)]
-    lines += ["", "Want the whole trip planned? Just say *poora trip plan karo*."]
+    if trip.needs == ["stay"]:
+        lines += ["", "Want the whole trip planned? Just say *poora trip plan karo*."]
+    else:
+        lines += ["", f"To use one in your plan, say e.g. *{options[0].stay.name} rakho*."]
     return "\n".join(lines)
 
 

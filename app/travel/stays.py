@@ -34,13 +34,19 @@ def search_stays(
     nights: int,
     max_total_inr: int | None = None,
     limit: int = 3,
+    tag: str | None = None,
+    kind: str | None = None,
+    cheapest_first: bool = False,
 ) -> list[StayOption]:
     """Best stays first: highest rated among those that fit the money.
 
     If nothing fits, the cheapest ones come back with within_budget=False, so the
     bot can still help. Returns [] if we have no stays in that place.
     """
-    options = stay_options(place, travellers, nights)
+    options = [
+        o for o in stay_options(place, travellers, nights)
+        if (tag is None or tag in o.stay.tags) and (kind is None or kind == o.stay.kind)
+    ]
 
     if max_total_inr is not None:
         affordable = [o for o in options if o.total_price_inr <= max_total_inr]
@@ -49,6 +55,9 @@ def search_stays(
                 o.within_budget = False
             return sorted(options, key=lambda o: o.total_price_inr)[:limit]
         options = affordable
+
+    if cheapest_first:
+        return sorted(options, key=lambda o: o.total_price_inr)[:limit]
 
     # Minus sign = highest rating first; equal ratings go cheapest first
     return sorted(options, key=lambda o: (-o.stay.rating, o.total_price_inr))[:limit]

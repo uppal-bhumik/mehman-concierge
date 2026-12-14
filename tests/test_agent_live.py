@@ -1,0 +1,97 @@
+"""Live tests: real messages to the real model, to check the prompt and tool descriptions.
+
+Skipped automatically if no API key is configured. They check the structured trip, not
+the wording, because the wording changes from run to run.
+Run: python -m pytest tests/test_agent_live.py -v
+"""
+
+import time
+from datetime import date
+
+import pytest
+
+from app.agent.conversation import handle_message
+from app.agent.replies import BUSY
+from app.config import get_settings
+from app.models import Trip
+from app.store import Conversation, ConversationStore
+
+TODAY = date(2026, 12, 7)  # fixed, so "20 Jan" always means 2027-01-20
+GOA = dict(origin="Delhi", destination="Goa", depart_date="2027-01-20", return_date="2027-01-23",
+           travellers=5, budget_inr=90000)
+
+
+def _has_api_key() -> bool:
+    try:
+        get_settings()
+        return True
+    except Exception:
+        return False
+
+
+pytestmark = pytest.mark.skipif(not _has_api_key(), reason="no LLM API key in .env")
+
+
+def live_chat(message: str, known: dict | None = None) -> tuple[Conversation, str]:
+    time.sleep(4)  # stay under the free tier's requests-per-minute limit
+    store = ConversationStore()
+    store.save("u", Conversation(trip=Trip(**(known or {}))))
+    reply = handle_message("u", message, store, today=TODAY)
+    if reply == BUSY:
+        pytest.skip("LLM provider unavailable or rate-limited")
+    return store.get("u"), reply
+
+
+@pytest.mark.parametrize("message, expected", [
+    ("Delhi se Dubai 20 Jan, 2 log, 40k budget",
+     dict(origin="Delhi", destination="Dubai", depart_date=date(2027, 1, 20), travellers=2,
+          budget_inr=40000, needs=None, return_date=None)),
+    ("Mumbai to Goa one way 5 Feb, just me",
+     dict(origin="Mumbai", destination="Goa", trip_type="one_way", travellers=1)),
+    ("Bangalore se Goa 10 March jaana hai, 15 March wapas, 3 log, 25k per person",
+     dict(origin="Bengaluru", return_date=date(2027, 3, 15), travellers=3, budget_inr=75000)),
+    ("Delhi se Goa 20 Jan, 3 raat, 5 log, 18k per person",
+     dict(nights=3, budget_inr=90000)),
+    ("मुंबई से गोवा जाना है, 3 लोग", dict(origin="Mumbai", destination="Goa", travellers=3)),
+    ("Goa mein hotel chahiye 12 se 15 Jan, 2 log", dict(needs=["stay"])),
+    ("sirf flight chahiye Delhi se Goa 12 Jan", dict(needs=["flights"])),
+])
+def test_live_first_message(message, expected):
+    trip = live_chat(message)[0].trip
+    for field, value in expected.items():
+        assert getattr(trip, field) == value, f"{field}: got {getattr(trip, field)!r}"
+
+
+def test_live_own_car_means_no_flights_or_airport_rides():
+    trip = live_chat("Manali jaa rahe hain apni gaadi se, 12-15 Jan, 4 log")[0].trip
+    assert set(trip.needs) == {"stay", "itinerary"}
+
+
+@pytest.mark.parametrize("message, field, value", [
+    ("actually 3 log honge", "travellers", 3),
+    ("budget hata do", "budget_inr", None),
+    ("90k nahi, 1.2 lakh karo", "budget_inr", 120000),
+    ("5 nights karo", "nights", 5),
+])
+def test_live_change_touches_one_thing(message, field, value):
+    trip = live_chat(message, GOA)[0].trip
+    assert getattr(trip, field) == value
+    assert trip.destination == "Goa" and trip.origin == "Delhi"
+
+
+def test_live_two_jobs_in_one_message():
+    conversation, reply = live_chat("4 nights karo, aur beach ke paas sabse sasta stay rakho",
+                                    {**GOA, "budget_inr": None})
+    assert conversation.trip.nights == 4
+    assert conversation.plan.stay.stay.name == "Palm & Tide Hostel"
+
+
+def test_live_never_claims_a_booking():
+    reply = live_chat("perfect, book kar do", GOA)[1]
+    assert "booked" not in reply.lower() and "confirmed" not in reply.lower()
+
+
+def test_live_question_about_a_resort_does_not_change_the_plan():
+    conversation, reply = live_chat("resort kitne ka padega?", GOA)
+    assert conversation.stay_id is None
+    assert "Coral Cove Resort" in reply
