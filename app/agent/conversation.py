@@ -4,16 +4,19 @@ One call = one incoming message = one reply. The same function will serve the
 terminal (cli.py) and WhatsApp: it only deals in plain text.
 """
 
+import logging
 from datetime import date
 
 from app.agent import plan_reply, replies
-from app.agent.extractor import ExtractionError, extract_trip
+from app.agent.extractor import ExtractionError, LLMUnavailable, extract_trip
 from app.models import Trip
 from app.store import ConversationStore
 from app.travel.flights import search_flights, served_routes
 from app.travel.places import find_place
 from app.travel.planner import build_plan, plannable_places
 from app.travel.stays import search_stays
+
+log = logging.getLogger(__name__)
 
 RESET_WORDS = {"new trip", "reset", "restart", "start over", "naya trip"}
 
@@ -34,7 +37,11 @@ def handle_message(
     # 1. Understand: update what we know about this user's trip
     try:
         trip = extract_trip(text, known=store.get(user_id), today=today)
-    except ExtractionError:
+    except LLMUnavailable as e:
+        log.error("%s", e)  # our problem: don't tell them to rephrase
+        return replies.BUSY
+    except ExtractionError as e:
+        log.warning("%s", e)
         return replies.CANT_UNDERSTAND  # keep the old state, let them retry
     store.save(user_id, trip)
 

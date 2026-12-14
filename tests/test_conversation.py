@@ -9,8 +9,8 @@ import pytest
 
 from app.agent import conversation
 from app.agent.conversation import handle_message
-from app.agent.extractor import ExtractionError
-from app.agent.replies import WELCOME, inr
+from app.agent.extractor import ExtractionError, LLMUnavailable
+from app.agent.replies import BUSY, WELCOME, inr
 from app.models import Trip
 from app.store import ConversationStore
 
@@ -135,6 +135,14 @@ def test_extraction_error_keeps_state(monkeypatch, store):
     reply = handle_message("u1", "???", store)
     assert "Sorry" in reply
     assert store.get("u1") == partial  # nothing lost
+
+
+def test_llm_outage_is_not_blamed_on_the_user(monkeypatch, store):
+    partial = Trip(origin="Delhi", destination="Goa")
+    fake_extractor(monkeypatch, partial, LLMUnavailable("429"))
+    handle_message("u1", "Delhi se Goa", store)
+    assert handle_message("u1", "3 nights", store) == BUSY
+    assert store.get("u1") == partial
 
 
 def test_new_trip_resets(monkeypatch, store):

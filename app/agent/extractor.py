@@ -22,6 +22,10 @@ class ExtractionError(Exception):
     """The LLM could not produce a valid TripUpdate."""
 
 
+class LLMUnavailable(Exception):
+    """The LLM never answered: rate limit, network, quota. Not the user's fault."""
+
+
 @lru_cache
 def get_client() -> OpenAI:
     settings = get_settings()
@@ -96,8 +100,7 @@ def _ask_llm(messages: list[dict]) -> str:
             temperature=0,  # same message -> same answer, as far as possible
         )
     except APIError as e:
-        # Network down, rate limit, quota... Callers only need to know it failed.
-        raise ExtractionError(f"LLM request failed: {e}") from e
+        raise LLMUnavailable(f"LLM request failed: {e}") from e
     return response.choices[0].message.content or ""
 
 

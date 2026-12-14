@@ -12,6 +12,8 @@ WELCOME = (
     "e.g. *Delhi se Goa 20 Jan, 3 nights, 2 log, 50k budget*"
 )
 
+BUSY = "I'm a bit overloaded right now 🙏 Please send that again in a minute. Your trip is saved."
+
 CANT_UNDERSTAND = (
     "Sorry, I couldn't process that 🙏 Please try again, or rephrase it like "
     "*Mumbai to Goa 5 Feb, 3 nights, 2 people*"
