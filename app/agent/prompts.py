@@ -13,17 +13,18 @@ What we already know about this trip (null = unknown):
 {known}
 
 Read the new message and return the UPDATED trip as a JSON object with exactly these keys:
-- "origin": 3-letter IATA airport code of the departure city, e.g. "DEL", "BOM", "BLR"
-- "destination": 3-letter IATA code of the arrival city, e.g. "DXB", "SIN", "BKK"
+- "origin": the city they start from, e.g. "Delhi", "Mumbai", "Bengaluru"
+- "destination": the city or region they are going to, e.g. "Goa", "Manali", "Dubai"
 - "trip_type": "one_way" or "round_trip"
 - "depart_date": "YYYY-MM-DD"
 - "return_date": "YYYY-MM-DD"
 - "travellers": number of people, as an integer
 - "budget_inr": TOTAL budget for all travellers in rupees, as an integer
+- "clear": list of the keys above that the user wants REMOVED, usually []
 
 Rules:
-- Always convert city names to IATA codes. For cities with several airports, use the main
-  international one (Delhi=DEL, Mumbai=BOM, Bengaluru=BLR, Dubai=DXB, London=LHR).
+- Write place names in English with their usual spelling, whatever language or script the
+  message uses: "गोवा" -> "Goa", "Dilli" -> "Delhi". Use the place name, never an airport code.
 - Dates without a year mean the next time that date comes, on or after today.
 - "40k" = 40000, "1.5 lakh" = 150000. If the budget is per person, multiply by travellers.
 - "log", "people", "pax", "adults" all mean travellers. "Main" / "I" alone means 1 traveller.
@@ -34,6 +35,8 @@ Rules:
 - Keep known values unless the new message changes them.
 - Short replies usually answer the missing detail: "27 Jan" after a departure date is set
   is most likely the return date.
+- Only when the user takes a detail back ("budget hata do", "dates not fixed yet"), put its key
+  in "clear" and set it to null. Changing a value is not clearing it.
 - Use null for anything still unknown. Never guess a value that was not said.
 - Reply with the JSON object only.
 """

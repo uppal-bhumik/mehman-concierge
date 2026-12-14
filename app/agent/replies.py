@@ -4,16 +4,11 @@ Replies are TEMPLATES filled from real data, not written by the LLM: an LLM coul
 invent a price or a flight number, a template can't. *bold* is WhatsApp formatting.
 """
 
-from app.models import Flight, TripOption, TripRequest
-
-CITY_NAMES = {
-    "DEL": "Delhi", "BOM": "Mumbai", "BLR": "Bengaluru",
-    "DXB": "Dubai", "BKK": "Bangkok", "SIN": "Singapore", "LHR": "London",
-}
+from app.models import Flight, FlightOption, Trip
 
 WELCOME = (
     "Hi! I'm your travel assistant ✈️\n"
-    "Tell me about your trip, e.g. *Delhi se Dubai 20 Jan, 2 log, 40k budget*"
+    "Tell me about your trip, e.g. *Delhi se Goa 20 Jan, 2 log, 40k budget*"
 )
 
 CANT_UNDERSTAND = (
@@ -33,10 +28,6 @@ QUESTIONS = {
 FOOTER = "Want changes? Just say, e.g. *budget 60k* or *3 log*. Type *new trip* to start over."
 
 
-def city(code: str | None) -> str:
-    return CITY_NAMES.get(code, code or "?")
-
-
 def inr(amount: int) -> str:
     """Indian digit grouping: 150000 -> '₹1,50,000'."""
     digits = str(amount)
@@ -50,11 +41,11 @@ def inr(amount: int) -> str:
     return "₹" + ",".join(groups + [tail])
 
 
-def trip_summary(trip: TripRequest) -> str:
+def trip_summary(trip: Trip) -> str:
     """What we know so far, e.g. 'Delhi → Dubai · 20 Jan → 27 Jan · 2 travellers'."""
     parts = []
     if trip.origin or trip.destination:
-        parts.append(f"{city(trip.origin)} → {city(trip.destination)}")
+        parts.append(f"{trip.origin or '?'} → {trip.destination or '?'}")
     if trip.depart_date:
         dates = f"{trip.depart_date:%d %b}"
         if trip.return_date:
@@ -69,7 +60,7 @@ def trip_summary(trip: TripRequest) -> str:
     return " · ".join(parts)
 
 
-def ask_for_missing(trip: TripRequest, missing: list[str]) -> str:
+def ask_for_missing(trip: Trip, missing: list[str]) -> str:
     """One message asking for every missing detail at once."""
     lines = []
     summary = trip_summary(trip)
@@ -80,16 +71,16 @@ def ask_for_missing(trip: TripRequest, missing: list[str]) -> str:
     return "\n".join(lines)
 
 
-def no_flights(trip: TripRequest, served_routes: list[tuple[str, str]]) -> str:
-    sorry = f"Sorry, I don't have flights from {city(trip.origin)} to {city(trip.destination)} yet 😕"
-    from_here = sorted({city(d) for o, d in served_routes if o == trip.origin})
+def no_flights(trip: Trip, served_routes: list[tuple[str, str]]) -> str:
+    sorry = f"Sorry, I don't have flights from {trip.origin} to {trip.destination} yet 😕"
+    from_here = sorted({d for o, d in served_routes if o == trip.origin})
     if from_here:
-        return f"{sorry}\nFrom {city(trip.origin)} I can search: {', '.join(from_here)}"
-    origins = sorted({city(o) for o, _ in served_routes})
+        return f"{sorry}\nFrom {trip.origin} I can search: {', '.join(from_here)}"
+    origins = sorted({o for o, _ in served_routes})
     return f"{sorry}\nI can search flights from: {', '.join(origins)}"
 
 
-def show_options(trip: TripRequest, options: list[TripOption]) -> str:
+def show_options(trip: Trip, options: list[FlightOption]) -> str:
     lines = [f"✈️ *{trip_summary(trip)}*", ""]
     if options[0].within_budget:
         lines.append(f"Top {len(options)} options:")
@@ -113,11 +104,11 @@ def show_options(trip: TripRequest, options: list[TripOption]) -> str:
 
 
 def flight_line(f: Flight) -> str:
-    """e.g. 'SpiceJet SG 11 · 20 Jan 17:30 → 19:55 · direct · 3h 55m'"""
+    """e.g. 'SpiceJet SG 11 · 20 Jan DEL 17:30 → DXB 19:55 · direct · 3h 55m'"""
     next_day = " (+1)" if f.arrive_time.date() > f.depart_time.date() else ""
     stops = "direct" if f.stops == 0 else f"{f.stops} stop{'s' if f.stops > 1 else ''}"
     hours, mins = divmod(f.duration_minutes, 60)
     return (
-        f"{f.airline} {f.flight_number} · {f.depart_time:%d %b %H:%M} → "
-        f"{f.arrive_time:%H:%M}{next_day} · {stops} · {hours}h {mins:02d}m"
+        f"{f.airline} {f.flight_number} · {f.depart_time:%d %b} {f.origin} {f.depart_time:%H:%M} → "
+        f"{f.destination} {f.arrive_time:%H:%M}{next_day} · {stops} · {hours}h {mins:02d}m"
     )

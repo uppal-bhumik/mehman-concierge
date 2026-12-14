@@ -3,33 +3,33 @@
 import pytest
 from pydantic import ValidationError
 
-from app.models import Flight, TripRequest
+from app.models import Flight, Trip
 
 
 def test_complete_round_trip():
-    trip = TripRequest(
-        origin="del",  # lowercase on purpose: should become "DEL"
-        destination="DXB",
+    trip = Trip(
+        origin=" delhi ",  # untidy on purpose: should become "Delhi"
+        destination="Dubai",
         trip_type="round_trip",
         depart_date="2027-01-20",  # strings are parsed into real dates
         return_date="2027-01-27",
         travellers=2,
         budget_inr=40000,
     )
-    assert trip.origin == "DEL"
+    assert trip.origin == "Delhi"
     assert trip.depart_date.day == 20
     assert trip.is_complete()
 
 
 def test_partial_message_lists_what_is_missing():
     # "Delhi se Dubai jaana hai" -> we only know the cities
-    trip = TripRequest(origin="DEL", destination="DXB")
+    trip = Trip(origin="Delhi", destination="Dubai")
     assert trip.missing_fields() == ["trip_type", "depart_date", "travellers"]
 
 
 def test_round_trip_needs_return_date():
-    trip = TripRequest(
-        origin="DEL", destination="DXB", trip_type="round_trip",
+    trip = Trip(
+        origin="Delhi", destination="Dubai", trip_type="round_trip",
         depart_date="2027-01-20", travellers=2,
     )
     assert trip.missing_fields() == ["return_date"]
@@ -38,17 +38,17 @@ def test_round_trip_needs_return_date():
 @pytest.mark.parametrize(
     "bad_input",
     [
-        {"origin": "Delhi"},  # city name, not an airport code
+        {"origin": "D"},  # too short to be a place
         {"travellers": 0},
         {"travellers": "two"},
-        {"origin": "DEL", "destination": "DEL"},
+        {"origin": "Mumbai", "destination": "Bombay"},
         {"depart_date": "2027-01-20", "return_date": "2027-01-10"},
         {"trip_type": "one_way", "depart_date": "2027-01-20", "return_date": "2027-01-27"},
     ],
 )
 def test_bad_input_is_rejected(bad_input):
     with pytest.raises(ValidationError):
-        TripRequest(**bad_input)
+        Trip(**bad_input)
 
 
 def test_flight_from_dict():

@@ -11,10 +11,10 @@ from app.agent import conversation
 from app.agent.conversation import handle_message
 from app.agent.extractor import ExtractionError
 from app.agent.replies import WELCOME, inr
-from app.models import TripRequest
+from app.models import Trip
 from app.store import ConversationStore
 
-COMPLETE = dict(origin="DEL", destination="DXB", trip_type="one_way",
+COMPLETE = dict(origin="Delhi", destination="Dubai", trip_type="one_way",
                 depart_date="2027-01-20", travellers=2)
 
 
@@ -24,7 +24,7 @@ def store():
 
 
 def fake_extractor(monkeypatch, *results):
-    """Make extract_trip return these in order (a TripRequest, or an exception to raise)."""
+    """Make extract_trip return these in order (a Trip, or an exception to raise)."""
     remaining = list(results)
     seen_known = []
 
@@ -40,12 +40,12 @@ def fake_extractor(monkeypatch, *results):
 
 
 def test_greeting_gets_welcome(monkeypatch, store):
-    fake_extractor(monkeypatch, TripRequest())
+    fake_extractor(monkeypatch, Trip())
     assert handle_message("u1", "hi", store) == WELCOME
 
 
 def test_missing_details_are_asked_together(monkeypatch, store):
-    fake_extractor(monkeypatch, TripRequest(origin="DEL", destination="DXB"))
+    fake_extractor(monkeypatch, Trip(origin="Delhi", destination="Dubai"))
     reply = handle_message("u1", "Delhi se Dubai", store)
     assert "Delhi → Dubai" in reply
     assert "One-way or return?" in reply
@@ -54,15 +54,15 @@ def test_missing_details_are_asked_together(monkeypatch, store):
 
 
 def test_second_message_builds_on_the_first(monkeypatch, store):
-    partial = TripRequest(origin="DEL", destination="DXB")
-    seen = fake_extractor(monkeypatch, partial, TripRequest(**COMPLETE))
+    partial = Trip(origin="Delhi", destination="Dubai")
+    seen = fake_extractor(monkeypatch, partial, Trip(**COMPLETE))
     handle_message("u1", "Delhi se Dubai", store)
     handle_message("u1", "20 Jan, one way, 2 log", store)
     assert seen[1] == partial  # the extractor was given what we knew
 
 
 def test_complete_trip_shows_flights(monkeypatch, store):
-    fake_extractor(monkeypatch, TripRequest(**COMPLETE))
+    fake_extractor(monkeypatch, Trip(**COMPLETE))
     reply = handle_message("u1", "...", store)
     assert "Top 3 options" in reply
     assert "SpiceJet SG 11" in reply
@@ -70,26 +70,26 @@ def test_complete_trip_shows_flights(monkeypatch, store):
 
 
 def test_over_budget_says_so(monkeypatch, store):
-    fake_extractor(monkeypatch, TripRequest(**COMPLETE, budget_inr=5000))
+    fake_extractor(monkeypatch, Trip(**COMPLETE, budget_inr=5000))
     assert "Nothing fits your ₹5,000 budget" in handle_message("u1", "...", store)
 
 
 def test_unserved_route_suggests_destinations_from_origin(monkeypatch, store):
-    fake_extractor(monkeypatch, TripRequest(**{**COMPLETE, "destination": "JFK"}))
+    fake_extractor(monkeypatch, Trip(**{**COMPLETE, "destination": "Leh"}))
     reply = handle_message("u1", "...", store)
-    assert "don't have flights from Delhi to JFK" in reply
-    assert "From Delhi I can search: Bangkok, Dubai, London" in reply
+    assert "don't have flights from Delhi to Leh" in reply
+    assert "From Delhi I can search: Bali, Bangkok, Dubai, Goa, Jaipur, London, Manali" in reply
 
 
 def test_cheapest_is_labelled_when_not_first(monkeypatch, store):
     # Air Arabia (1 stop) is cheapest but ranks 2nd because of the stop penalty
-    fake_extractor(monkeypatch, TripRequest(**COMPLETE))
+    fake_extractor(monkeypatch, Trip(**COMPLETE))
     reply = handle_message("u1", "...", store)
     assert "*2. ₹19,800* total for 2 · 💰 cheapest" in reply
 
 
 def test_extraction_error_keeps_state(monkeypatch, store):
-    partial = TripRequest(origin="DEL", destination="DXB")
+    partial = Trip(origin="Delhi", destination="Dubai")
     fake_extractor(monkeypatch, partial, ExtractionError("LLM down"))
     handle_message("u1", "Delhi se Dubai", store)
     reply = handle_message("u1", "???", store)
@@ -98,18 +98,18 @@ def test_extraction_error_keeps_state(monkeypatch, store):
 
 
 def test_new_trip_resets(monkeypatch, store):
-    fake_extractor(monkeypatch, TripRequest(origin="DEL"))
+    fake_extractor(monkeypatch, Trip(origin="Delhi"))
     handle_message("u1", "Delhi se", store)
     assert handle_message("u1", "new trip", store) == WELCOME
-    assert store.get("u1") == TripRequest()
+    assert store.get("u1") == Trip()
 
 
 def test_users_do_not_share_state(monkeypatch, store):
-    fake_extractor(monkeypatch, TripRequest(origin="DEL"), TripRequest(origin="BOM"))
+    fake_extractor(monkeypatch, Trip(origin="Delhi"), Trip(origin="Mumbai"))
     handle_message("alice", "Delhi se", store)
     handle_message("bob", "Mumbai se", store)
-    assert store.get("alice").origin == "DEL"
-    assert store.get("bob").origin == "BOM"
+    assert store.get("alice").origin == "Delhi"
+    assert store.get("bob").origin == "Mumbai"
 
 
 @pytest.mark.parametrize("amount, text", [

@@ -1,10 +1,10 @@
-"""Filters and ranks mock flights for a TripRequest.
+"""Filters and ranks mock flights for a Trip.
 
 mock_flights.json is a DAILY SCHEDULE (like a real airline timetable): each entry
 flies every day. The search turns schedule entries into dated Flight objects for
 the requested date, pairs outbound + return flights, then filters and ranks.
 
-This module knows nothing about WhatsApp or the LLM: TripRequest in, TripOption out.
+This module knows nothing about WhatsApp or the LLM: Trip in, FlightOption out.
 """
 
 import json
@@ -15,7 +15,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, TypeAdapter
 
-from app.models import Flight, TripOption, TripRequest
+from app.models import Flight, FlightOption, Trip
+from app.travel.places import find_place
 
 SCHEDULE_FILE = Path(__file__).parent / "mock_flights.json"
 
@@ -65,20 +66,25 @@ def load_schedule() -> list[ScheduledFlight]:
 
 
 def flights_on(origin: str, destination: str, day: date) -> list[Flight]:
-    """All flights on a route on a given day."""
+    """All flights between two places on a given day, using any of their airports."""
+    start, end = find_place(origin), find_place(destination)
+    if not (start and end):
+        return []  # a place we don't know yet
     return [
         s.on(day)
         for s in load_schedule()
-        if s.origin == origin and s.destination == destination
+        if s.origin in start.airports and s.destination in end.airports
     ]
 
 
 def served_routes() -> list[tuple[str, str]]:
-    """Every (origin, destination) pair in the schedule, e.g. ('DEL', 'DXB')."""
-    return sorted({(s.origin, s.destination) for s in load_schedule()})
+    """Every (origin, destination) pair of places we fly, e.g. ('Delhi', 'Dubai')."""
+    return sorted(
+        {(find_place(s.origin).name, find_place(s.destination).name) for s in load_schedule()}
+    )
 
 
-def search_flights(trip: TripRequest, limit: int = 3) -> list[TripOption]:
+def search_flights(trip: Trip, limit: int = 3) -> list[FlightOption]:
     """Best options for a complete trip, best first.
 
     If some options fit the budget, only those are returned. If none do, the
@@ -93,12 +99,12 @@ def search_flights(trip: TripRequest, limit: int = 3) -> list[TripOption]:
     if trip.trip_type == "round_trip":
         returns = flights_on(trip.destination, trip.origin, trip.return_date)
         options = [
-            TripOption(outbound=out, inbound=back, travellers=trip.travellers)
+            FlightOption(outbound=out, inbound=back, travellers=trip.travellers)
             for out, back in product(outbounds, returns)
             if back.depart_time >= out.arrive_time + MIN_GAP_AT_DESTINATION
         ]
     else:
-        options = [TripOption(outbound=out, travellers=trip.travellers) for out in outbounds]
+        options = [FlightOption(outbound=out, travellers=trip.travellers) for out in outbounds]
 
     options.sort(key=score)
 
@@ -113,7 +119,7 @@ def search_flights(trip: TripRequest, limit: int = 3) -> list[TripOption]:
     return options[:limit]
 
 
-def score(option: TripOption) -> int:
+def score(option: FlightOption) -> int:
     """Lower is better: total price plus a penalty for every stop, per traveller."""
     stops = option.outbound.stops + (option.inbound.stops if option.inbound else 0)
     return option.total_price_inr + stops * STOP_PENALTY_INR * option.travellers

@@ -10,6 +10,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 - Reads trip requests in English and Hinglish ("Delhi se Dubai 20 Jan, 2 log, 40k budget")
 - Asks only for the details that are missing, and remembers the trip between messages
 - Suggests the three best flights, ranked by price and stops
+- Covers Goa, Jaipur, Manali, Dubai and Bali (plus flights to Bangkok, Singapore and London)
 - Runs in the terminal, with a webhook for the WhatsApp Cloud API
 
 ## Planned
@@ -24,6 +25,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 |---|---|
 | Understanding messages (LLM) | Real |
 | Flights and prices | **Mock data**, in `app/travel/mock_flights.json` |
+| Stays and airport transfers | **Mock data** with invented hotels. Searchable in code, not shown in chat yet |
 | Booking and payment | Not built |
 | Memory | In memory only, lost on restart |
 
@@ -52,7 +54,7 @@ app/
   models.py          Pydantic shapes shared by every part
   store.py           each user's trip so far
   agent/             understand the message, decide what's next, write the reply
-  travel/            flight search and mock data (stays and transfers come next)
+  travel/            places, plus mock flights, stays and transfers
   whatsapp/          receives and sends messages through the WhatsApp Cloud API
 tests/
 ```

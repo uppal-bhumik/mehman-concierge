@@ -1,6 +1,6 @@
-"""Turns a user message into a TripRequest using the LLM.
+"""Turns a user message into an updated Trip using the LLM.
 
-Flow:  message + what we know  ->  LLM  ->  JSON text  ->  TripRequest (validated)
+Flow:  message + what we know  ->  LLM  ->  JSON text  ->  TripUpdate (validated)
                                               ^                 |
                                               +-- retry once ---+  if validation fails
 """
@@ -13,13 +13,13 @@ from pydantic import ValidationError
 
 from app.agent.prompts import EXTRACTION_SYSTEM_PROMPT, RETRY_PROMPT
 from app.config import get_settings
-from app.models import TripRequest
+from app.models import Trip, TripUpdate
 
 MAX_ATTEMPTS = 2  # first try + one self-correction
 
 
 class ExtractionError(Exception):
-    """The LLM could not produce a valid TripRequest."""
+    """The LLM could not produce a valid TripUpdate."""
 
 
 @lru_cache
@@ -30,14 +30,14 @@ def get_client() -> OpenAI:
 
 def extract_trip(
     message: str,
-    known: TripRequest | None = None,
+    known: Trip | None = None,
     today: date | None = None,
-) -> TripRequest:
+) -> Trip:
     """Read one user message and return the updated trip.
 
     `known` is what earlier messages told us; `today` can be fixed in tests.
     """
-    known = known or TripRequest()
+    known = known or Trip()
     today = today or date.today()
 
     system = EXTRACTION_SYSTEM_PROMPT.format(
@@ -52,7 +52,7 @@ def extract_trip(
     for _ in range(MAX_ATTEMPTS):
         reply = _ask_llm(messages)
         try:
-            update = TripRequest.model_validate_json(_strip_code_fence(reply))
+            update = TripUpdate.model_validate_json(_strip_code_fence(reply))
         except ValidationError as e:
             # Show the LLM its own answer and what was wrong, then let it try again.
             messages.append({"role": "assistant", "content": reply})
@@ -63,17 +63,22 @@ def extract_trip(
     raise ExtractionError(f"No valid trip after {MAX_ATTEMPTS} attempts. Last reply: {reply!r}")
 
 
-def merge_trips(known: TripRequest, update: TripRequest) -> TripRequest:
-    """Combine old and new info. New non-null values win; nulls never erase known values."""
-    changes = update.model_dump(exclude_none=True)
+def merge_trips(known: Trip, update: TripUpdate) -> Trip:
+    """Combine old and new info.
+
+    New values win. A null never erases anything: only fields listed in `clear` do.
+    """
+    changes = update.model_dump(exclude_none=True, exclude={"clear"})
+    changes |= {field: None for field in update.clear}
     if changes.get("trip_type") == "one_way":
         changes["return_date"] = None  # switching to one-way drops the old return date
     try:
-        return TripRequest.model_validate({**known.model_dump(), **changes})
+        return Trip.model_validate({**known.model_dump(), **changes})
     except ValidationError:
         # The mix of old and new doesn't fit together (e.g. new depart date after
         # the old return date). The LLM saw both, so trust its full answer.
-        return update
+        answer = update.model_dump(exclude={"clear"}) | {field: None for field in update.clear}
+        return Trip.model_validate(answer)
 
 
 def _ask_llm(messages: list[dict]) -> str:

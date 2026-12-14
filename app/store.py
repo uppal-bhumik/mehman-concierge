@@ -8,18 +8,18 @@ forgotten when the program restarts. A real product would use Redis or a databas
 behind the same three methods, and nothing else would need to change.
 """
 
-from app.models import TripRequest
+from app.models import Trip
 
 
 class ConversationStore:
     def __init__(self) -> None:
-        self._trips: dict[str, TripRequest] = {}
+        self._trips: dict[str, Trip] = {}
 
-    def get(self, user_id: str) -> TripRequest:
+    def get(self, user_id: str) -> Trip:
         """The trip so far, or an empty one for a new user."""
-        return self._trips.get(user_id, TripRequest())
+        return self._trips.get(user_id, Trip())
 
-    def save(self, user_id: str, trip: TripRequest) -> None:
+    def save(self, user_id: str, trip: Trip) -> None:
         self._trips[user_id] = trip
 
     def reset(self, user_id: str) -> None:

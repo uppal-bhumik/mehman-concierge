@@ -1,0 +1,164 @@
+[
+  {
+    "transfer_id": "goi-sedan",
+    "airport": "GOI",
+    "place": "Goa",
+    "vehicle": "sedan",
+    "seats": 3,
+    "duration_minutes": 70,
+    "price_inr": 1800
+  },
+  {
+    "transfer_id": "goi-suv",
+    "airport": "GOI",
+    "place": "Goa",
+    "vehicle": "suv",
+    "seats": 6,
+    "duration_minutes": 70,
+    "price_inr": 2600
+  },
+  {
+    "transfer_id": "goi-tempo",
+    "airport": "GOI",
+    "place": "Goa",
+    "vehicle": "tempo traveller",
+    "seats": 12,
+    "duration_minutes": 70,
+    "price_inr": 5200
+  },
+  {
+    "transfer_id": "gox-sedan",
+    "airport": "GOX",
+    "place": "Goa",
+    "vehicle": "sedan",
+    "seats": 3,
+    "duration_minutes": 50,
+    "price_inr": 1500
+  },
+  {
+    "transfer_id": "gox-suv",
+    "airport": "GOX",
+    "place": "Goa",
+    "vehicle": "suv",
+    "seats": 6,
+    "duration_minutes": 50,
+    "price_inr": 2200
+  },
+  {
+    "transfer_id": "gox-tempo",
+    "airport": "GOX",
+    "place": "Goa",
+    "vehicle": "tempo traveller",
+    "seats": 12,
+    "duration_minutes": 50,
+    "price_inr": 4600
+  },
+  {
+    "transfer_id": "jai-sedan",
+    "airport": "JAI",
+    "place": "Jaipur",
+    "vehicle": "sedan",
+    "seats": 3,
+    "duration_minutes": 35,
+    "price_inr": 700
+  },
+  {
+    "transfer_id": "jai-suv",
+    "airport": "JAI",
+    "place": "Jaipur",
+    "vehicle": "suv",
+    "seats": 6,
+    "duration_minutes": 35,
+    "price_inr": 1100
+  },
+  {
+    "transfer_id": "jai-tempo",
+    "airport": "JAI",
+    "place": "Jaipur",
+    "vehicle": "tempo traveller",
+    "seats": 12,
+    "duration_minutes": 35,
+    "price_inr": 2800
+  },
+  {
+    "transfer_id": "kuu-sedan",
+    "airport": "KUU",
+    "place": "Manali",
+    "vehicle": "sedan",
+    "seats": 3,
+    "duration_minutes": 110,
+    "price_inr": 2200
+  },
+  {
+    "transfer_id": "kuu-suv",
+    "airport": "KUU",
+    "place": "Manali",
+    "vehicle": "suv",
+    "seats": 6,
+    "duration_minutes": 110,
+    "price_inr": 3200
+  },
+  {
+    "transfer_id": "kuu-tempo",
+    "airport": "KUU",
+    "place": "Manali",
+    "vehicle": "tempo traveller",
+    "seats": 12,
+    "duration_minutes": 110,
+    "price_inr": 6500
+  },
+  {
+    "transfer_id": "dxb-sedan",
+    "airport": "DXB",
+    "place": "Dubai",
+    "vehicle": "sedan",
+    "seats": 3,
+    "duration_minutes": 30,
+    "price_inr": 2300
+  },
+  {
+    "transfer_id": "dxb-suv",
+    "airport": "DXB",
+    "place": "Dubai",
+    "vehicle": "suv",
+    "seats": 6,
+    "duration_minutes": 30,
+    "price_inr": 3400
+  },
+  {
+    "transfer_id": "dxb-tempo",
+    "airport": "DXB",
+    "place": "Dubai",
+    "vehicle": "tempo traveller",
+    "seats": 12,
+    "duration_minutes": 30,
+    "price_inr": 7500
+  },
+  {
+    "transfer_id": "dps-sedan",
+    "airport": "DPS",
+    "place": "Bali",
+    "vehicle": "sedan",
+    "seats": 3,
+    "duration_minutes": 50,
+    "price_inr": 1600
+  },
+  {
+    "transfer_id": "dps-suv",
+    "airport": "DPS",
+    "place": "Bali",
+    "vehicle": "suv",
+    "seats": 6,
+    "duration_minutes": 50,
+    "price_inr": 2300
+  },
+  {
+    "transfer_id": "dps-tempo",
+    "airport": "DPS",
+    "place": "Bali",
+    "vehicle": "tempo traveller",
+    "seats": 12,
+    "duration_minutes": 50,
+    "price_inr": 4800
+  }
+]

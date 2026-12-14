@@ -4,15 +4,15 @@ from datetime import date
 
 import pytest
 
-from app.travel.flights import load_schedule, score, search_flights
-from app.models import TripRequest
+from app.travel.flights import load_schedule, score, search_flights, served_routes
+from app.models import Trip
 
 
-def trip(**overrides) -> TripRequest:
-    """A complete one-way DEL->DXB trip; override any field per test."""
-    base = dict(origin="DEL", destination="DXB", trip_type="one_way",
+def trip(**overrides) -> Trip:
+    """A complete one-way Delhi->Dubai trip; override any field per test."""
+    base = dict(origin="Delhi", destination="Dubai", trip_type="one_way",
                 depart_date="2027-01-20", travellers=1)
-    return TripRequest(**{**base, **overrides})
+    return Trip(**{**base, **overrides})
 
 
 def test_schedule_file_is_valid():
@@ -20,6 +20,18 @@ def test_schedule_file_is_valid():
     schedule = load_schedule()
     assert len(schedule) >= 30
     assert all(f.origin != f.destination for f in schedule)
+
+
+def test_every_route_can_be_flown_back():
+    # Otherwise a return trip says "no flights" on a route we claim to serve
+    routes = served_routes()
+    one_way_only = [(o, d) for o, d in routes if (d, o) not in routes]
+    assert one_way_only == []
+
+
+def test_goa_uses_both_airports():
+    options = search_flights(trip(destination="Goa"), limit=10)
+    assert {o.outbound.destination for o in options} == {"GOI", "GOX"}
 
 
 def test_one_way_returns_top_3_on_route_and_date():
@@ -62,7 +74,7 @@ def test_same_day_return_leaves_after_landing():
 
 def test_overnight_flight_lands_next_day():
     # EK 510 leaves Dubai 22:20 and lands in Delhi 03:20 the next morning.
-    back = trip(origin="DXB", destination="DEL")
+    back = trip(origin="Dubai", destination="Delhi")
     ek = next(o for o in search_flights(back, limit=10) if o.outbound.flight_number == "EK 510")
     assert ek.outbound.arrive_time.date() == date(2027, 1, 21)
 
@@ -80,9 +92,9 @@ def test_over_budget_still_returns_closest_options():
 
 
 def test_unknown_route_returns_empty_list():
-    assert search_flights(trip(destination="JFK")) == []
+    assert search_flights(trip(destination="Leh")) == []
 
 
 def test_incomplete_trip_is_refused():
     with pytest.raises(ValueError):
-        search_flights(TripRequest(origin="DEL", destination="DXB"))
+        search_flights(Trip(origin="Delhi", destination="Dubai"))

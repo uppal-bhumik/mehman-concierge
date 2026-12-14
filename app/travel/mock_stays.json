@@ -1,0 +1,290 @@
+[
+  {
+    "stay_id": "goa-1",
+    "name": "Palm & Tide Hostel",
+    "place": "Goa",
+    "area": "Anjuna",
+    "kind": "hostel",
+    "price_per_night_inr": 900,
+    "guests_per_room": 1,
+    "rating": 4.2,
+    "tags": [
+      "beach",
+      "nightlife",
+      "budget"
+    ]
+  },
+  {
+    "stay_id": "goa-2",
+    "name": "Casa Mirasol Homestay",
+    "place": "Goa",
+    "area": "Assagao",
+    "kind": "homestay",
+    "price_per_night_inr": 2600,
+    "guests_per_room": 2,
+    "rating": 4.6,
+    "tags": [
+      "quiet",
+      "family"
+    ]
+  },
+  {
+    "stay_id": "goa-3",
+    "name": "Sandbar Bay Hotel",
+    "place": "Goa",
+    "area": "Candolim",
+    "kind": "hotel",
+    "price_per_night_inr": 4200,
+    "guests_per_room": 3,
+    "rating": 4.3,
+    "tags": [
+      "beach",
+      "family",
+      "pool"
+    ]
+  },
+  {
+    "stay_id": "goa-4",
+    "name": "Coral Cove Resort",
+    "place": "Goa",
+    "area": "Benaulim",
+    "kind": "resort",
+    "price_per_night_inr": 9500,
+    "guests_per_room": 3,
+    "rating": 4.7,
+    "tags": [
+      "beach",
+      "pool",
+      "couples"
+    ]
+  },
+  {
+    "stay_id": "jaipur-1",
+    "name": "Chai & Charpai Hostel",
+    "place": "Jaipur",
+    "area": "Bani Park",
+    "kind": "hostel",
+    "price_per_night_inr": 700,
+    "guests_per_room": 1,
+    "rating": 4.3,
+    "tags": [
+      "budget",
+      "rooftop"
+    ]
+  },
+  {
+    "stay_id": "jaipur-2",
+    "name": "Gulmohar Family Homestay",
+    "place": "Jaipur",
+    "area": "C-Scheme",
+    "kind": "homestay",
+    "price_per_night_inr": 2200,
+    "guests_per_room": 3,
+    "rating": 4.6,
+    "tags": [
+      "family",
+      "pure veg"
+    ]
+  },
+  {
+    "stay_id": "jaipur-3",
+    "name": "Hotel Amber Courtyard",
+    "place": "Jaipur",
+    "area": "Civil Lines",
+    "kind": "hotel",
+    "price_per_night_inr": 3800,
+    "guests_per_room": 2,
+    "rating": 4.2,
+    "tags": [
+      "family",
+      "pool"
+    ]
+  },
+  {
+    "stay_id": "jaipur-4",
+    "name": "Neelkamal Haveli",
+    "place": "Jaipur",
+    "area": "Old City",
+    "kind": "resort",
+    "price_per_night_inr": 8800,
+    "guests_per_room": 2,
+    "rating": 4.7,
+    "tags": [
+      "heritage",
+      "couples"
+    ]
+  },
+  {
+    "stay_id": "manali-1",
+    "name": "Pinecone Backpackers",
+    "place": "Manali",
+    "area": "Old Manali",
+    "kind": "hostel",
+    "price_per_night_inr": 800,
+    "guests_per_room": 1,
+    "rating": 4.4,
+    "tags": [
+      "budget",
+      "mountain view"
+    ]
+  },
+  {
+    "stay_id": "manali-2",
+    "name": "Deodar Cottage Homestay",
+    "place": "Manali",
+    "area": "Vashisht",
+    "kind": "homestay",
+    "price_per_night_inr": 2400,
+    "guests_per_room": 3,
+    "rating": 4.5,
+    "tags": [
+      "family",
+      "mountain view"
+    ]
+  },
+  {
+    "stay_id": "manali-3",
+    "name": "Hotel Snowline View",
+    "place": "Manali",
+    "area": "Mall Road",
+    "kind": "hotel",
+    "price_per_night_inr": 3600,
+    "guests_per_room": 3,
+    "rating": 4.0,
+    "tags": [
+      "family",
+      "pure veg"
+    ]
+  },
+  {
+    "stay_id": "manali-4",
+    "name": "Riverstone Valley Resort",
+    "place": "Manali",
+    "area": "Prini",
+    "kind": "resort",
+    "price_per_night_inr": 7900,
+    "guests_per_room": 3,
+    "rating": 4.6,
+    "tags": [
+      "mountain view",
+      "couples"
+    ]
+  },
+  {
+    "stay_id": "dubai-1",
+    "name": "Creekside Bunks",
+    "place": "Dubai",
+    "area": "Deira",
+    "kind": "hostel",
+    "price_per_night_inr": 2300,
+    "guests_per_room": 1,
+    "rating": 4.0,
+    "tags": [
+      "budget",
+      "metro"
+    ]
+  },
+  {
+    "stay_id": "dubai-2",
+    "name": "Al Noor Family Rooms",
+    "place": "Dubai",
+    "area": "Bur Dubai",
+    "kind": "hotel",
+    "price_per_night_inr": 6200,
+    "guests_per_room": 3,
+    "rating": 4.2,
+    "tags": [
+      "family",
+      "indian food",
+      "metro"
+    ]
+  },
+  {
+    "stay_id": "dubai-3",
+    "name": "Marina Crest Hotel",
+    "place": "Dubai",
+    "area": "Dubai Marina",
+    "kind": "hotel",
+    "price_per_night_inr": 11500,
+    "guests_per_room": 2,
+    "rating": 4.5,
+    "tags": [
+      "pool",
+      "nightlife"
+    ]
+  },
+  {
+    "stay_id": "dubai-4",
+    "name": "Palm Lagoon Resort",
+    "place": "Dubai",
+    "area": "Palm Jumeirah",
+    "kind": "resort",
+    "price_per_night_inr": 27000,
+    "guests_per_room": 3,
+    "rating": 4.8,
+    "tags": [
+      "beach",
+      "pool",
+      "couples"
+    ]
+  },
+  {
+    "stay_id": "bali-1",
+    "name": "Gecko Garden Hostel",
+    "place": "Bali",
+    "area": "Canggu",
+    "kind": "hostel",
+    "price_per_night_inr": 1100,
+    "guests_per_room": 1,
+    "rating": 4.5,
+    "tags": [
+      "budget",
+      "surf",
+      "nightlife"
+    ]
+  },
+  {
+    "stay_id": "bali-2",
+    "name": "Rice Terrace Homestay",
+    "place": "Bali",
+    "area": "Ubud",
+    "kind": "homestay",
+    "price_per_night_inr": 2700,
+    "guests_per_room": 2,
+    "rating": 4.7,
+    "tags": [
+      "quiet",
+      "couples"
+    ]
+  },
+  {
+    "stay_id": "bali-3",
+    "name": "Legian Breeze Hotel",
+    "place": "Bali",
+    "area": "Kuta",
+    "kind": "hotel",
+    "price_per_night_inr": 4600,
+    "guests_per_room": 3,
+    "rating": 4.1,
+    "tags": [
+      "beach",
+      "family",
+      "pool"
+    ]
+  },
+  {
+    "stay_id": "bali-4",
+    "name": "Temple Cliff Villas",
+    "place": "Bali",
+    "area": "Uluwatu",
+    "kind": "resort",
+    "price_per_night_inr": 13500,
+    "guests_per_room": 2,
+    "rating": 4.8,
+    "tags": [
+      "pool",
+      "couples",
+      "quiet"
+    ]
+  }
+]

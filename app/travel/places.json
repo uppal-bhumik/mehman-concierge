@@ -1,0 +1,13 @@
+[
+  {"name": "Delhi", "country": "India", "airports": ["DEL"], "aliases": ["New Delhi", "Dilli"]},
+  {"name": "Mumbai", "country": "India", "airports": ["BOM"], "aliases": ["Bombay"]},
+  {"name": "Bengaluru", "country": "India", "airports": ["BLR"], "aliases": ["Bangalore"]},
+  {"name": "Goa", "country": "India", "airports": ["GOI", "GOX"], "aliases": ["North Goa", "South Goa", "Panaji", "Panjim"]},
+  {"name": "Jaipur", "country": "India", "airports": ["JAI"], "aliases": ["Pink City"]},
+  {"name": "Manali", "country": "India", "airports": ["KUU"], "aliases": ["Kullu", "Kullu Manali"]},
+  {"name": "Dubai", "country": "United Arab Emirates", "airports": ["DXB"], "aliases": []},
+  {"name": "Bali", "country": "Indonesia", "airports": ["DPS"], "aliases": ["Denpasar", "Ubud"]},
+  {"name": "Bangkok", "country": "Thailand", "airports": ["BKK"], "aliases": []},
+  {"name": "Singapore", "country": "Singapore", "airports": ["SIN"], "aliases": []},
+  {"name": "London", "country": "United Kingdom", "airports": ["LHR"], "aliases": ["Heathrow"]}
+]

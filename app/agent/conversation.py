@@ -9,7 +9,7 @@ from datetime import date
 from app.agent import replies
 from app.agent.extractor import ExtractionError, extract_trip
 from app.travel.flights import search_flights, served_routes
-from app.models import TripRequest
+from app.models import Trip
 from app.store import ConversationStore
 
 RESET_WORDS = {"new trip", "reset", "restart", "start over", "naya trip"}
@@ -36,7 +36,7 @@ def handle_message(
     store.save(user_id, trip)
 
     # 2. Nothing travel-related yet (e.g. "hi"): introduce ourselves
-    if trip == TripRequest():
+    if trip == Trip():
         return replies.WELCOME
 
     # 3. Missing details: ask for them
