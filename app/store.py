@@ -10,7 +10,7 @@ three methods, and nothing else will need to change.
 
 from pydantic import BaseModel
 
-from app.models import Itinerary, Trip
+from app.models import FlightChange, Itinerary, Trip
 
 MAX_HISTORY = 6  # recent messages kept, so short replies make sense
 
@@ -20,6 +20,7 @@ class Conversation(BaseModel):
 
     trip: Trip = Trip()
     stay_id: str | None = None  # the stay they picked; None = the planner chooses
+    flight_changes: dict[str, FlightChange] = {}  # flight_id (includes the date) -> new times
     plan: Itinerary | None = None  # the last plan that passed the checks
     last_shown: str = "nothing"  # "stays: Coral Cove Resort, ...", so "the first one" makes sense
     history: list[dict[str, str]] = []  # [{"role": "user", "content": "..."}, ...]

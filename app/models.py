@@ -150,6 +150,16 @@ class Flight(BaseModel):
     duration_minutes: int = Field(gt=0)  # stored, because local times cross time zones
     stops: int = Field(ge=0)
     price_inr: int = Field(gt=0)
+    # Filled only after a delay or other change: what the times were before
+    scheduled_depart_time: datetime | None = None
+    scheduled_arrive_time: datetime | None = None
+
+
+class FlightChange(BaseModel):
+    """New times for one flight, as reported by the traveller."""
+
+    depart_time: datetime
+    arrive_time: datetime
 
 
 class FlightOption(BaseModel):

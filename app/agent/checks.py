@@ -33,6 +33,9 @@ def check_plan(plan: Itinerary) -> list[str]:
             problems.append("the flight doesn't leave from the traveller's city")
         if plan.flights.outbound.destination not in find_place(trip.destination).airports:
             problems.append("the flight doesn't go to the destination")
+        home = plan.flights.inbound
+        if home and home.depart_time <= plan.flights.outbound.arrive_time:
+            problems.append("the flight home leaves before they arrive")
 
     if plan.stay:
         stay = plan.stay.stay

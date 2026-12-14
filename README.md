@@ -15,13 +15,16 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 - Times the pickup to the landing, and the drop-off to the flight home
 - **An agent, not one LLM call:** a model decides which tools to use, so one message can change the
   dates *and* swap the hotel. Code checks every plan and every number before anything is sent
+- **Handles delays:** "wapasi ki flight 22:35 ho gayi" moves the airport cab to match, shows old and
+  new times, and says if a day out no longer fits
 - Reads English and Hinglish, asks only for missing details, and remembers the trip between messages
 - Covers Goa, Jaipur, Manali, Dubai and Bali (plus flights to Bangkok, Singapore and London)
 - Runs in the terminal, with a webhook for the WhatsApp Cloud API
 
 ## Planned
 
-- **Book and go:** confirm the plan (simulated), and move the pickup if the flight is delayed
+- **Booking:** confirm the plan before anything is booked (simulated)
+- **Good-sense check:** a second model reviews whether a plan suits the travellers
 - **Screenshot or PDF to trip:** send a ticket, get transfers, hotel check-in and an itinerary
 - **Group planning:** collect everyone's dates and budgets, spot conflicts, split the cost
 - **Regional languages and voice notes:** reply in the traveller's own language and script
@@ -34,6 +37,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 | Flights and prices | **Mock data**, in `app/travel/mock_flights.json` |
 | Stays and airport rides | **Mock data**, invented hotels and prices |
 | Day-by-day ideas | Hand-written list of real sights. Opening hours aren't checked |
+| Flight delays | Told to us by the traveller. No live flight tracking |
 | Booking and payment | Not built |
 | Memory | In memory only, lost on restart |
 

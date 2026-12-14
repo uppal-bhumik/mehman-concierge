@@ -9,6 +9,7 @@ show also set `card`: the exact text for the traveller, filled from real data.
 
 import json
 import logging
+from datetime import time
 
 from pydantic import ValidationError
 
@@ -17,6 +18,7 @@ from app.agent.checks import check_plan
 from app.agent.merge import merge_trips
 from app.models import Itinerary, StayOption, Trip, TripUpdate
 from app.store import Conversation
+from app.travel.changes import make_change
 from app.travel.flights import search_flights, served_routes
 from app.travel.places import find_place
 from app.travel.planner import build_plan, plannable_places
@@ -71,6 +73,17 @@ TOOLS = [
           "Put a stay into the plan and plan again. Only when they ask to switch, not when they "
           "just ask a question. Use the exact name from search_stays or the chat.",
           {"name": {"type": "string"}}, ["name"]),
+    _tool("report_flight_change",
+          "The airline changed the time of a flight in the plan (delayed, earlier, or back on time). "
+          "Moves the airport ride to match and shows them what changed. Not for choosing another flight "
+          "or another date. If they didn't say which flight, or how late, ask them instead of calling this.",
+          {
+              "flight": {"type": "string", "enum": ["going", "return"]},
+              "new_departure": {"type": "string", "description": "HH:MM, 24-hour, if they said it"},
+              "new_arrival": {"type": "string", "description": "HH:MM, 24-hour, if they said it"},
+              "delay_minutes": {"type": "integer", "description": "If they said how late instead of a "
+                                "time. Total delay from the original time; 0 = back on time"},
+          }, ["flight"]),
     _tool("show_plan", "Show the current plan again, unchanged.", {}),
     _tool("reply",
           "Finish. Send this short message, with the latest plan or list added below it by the system.",
@@ -83,21 +96,22 @@ class Toolbox:
 
     def __init__(self, conversation: Conversation) -> None:
         self.conversation = conversation
-        self._start = (conversation.trip, conversation.stay_id)
+        self._start = self._state()
         self.card: str | None = None  # what the traveller will see under the reply
         self.shown: str | None = None  # the same in a few words, for the next message
 
     def run(self, name: str, arguments: str) -> dict:
         """Run one tool. Mistakes come back as {"error": ...} so the model can fix them."""
         tool = {"update_trip": self.update_trip, "search_stays": self.search_stays,
-                "choose_stay": self.choose_stay, "show_plan": self.plan}.get(name)
+                "choose_stay": self.choose_stay, "show_plan": self.plan,
+                "report_flight_change": self.report_flight_change}.get(name)
         if tool is None:
             return {"error": f"there is no tool called {name}"}
         try:
             return tool(**json.loads(arguments or "{}"))
         except ValidationError as e:
             return {"error": short_error(e)}
-        except (ToolError, TypeError, json.JSONDecodeError) as e:
+        except (ToolError, TypeError, ValueError) as e:  # bad JSON and bad times are ValueErrors
             return {"error": str(e)}
 
     def _show(self, card: str, in_short: str) -> None:
@@ -106,7 +120,11 @@ class Toolbox:
 
     def changed_anything(self) -> bool:
         """Did this message really change the trip? Used to catch false "I've updated it"s."""
-        return (self.conversation.trip, self.conversation.stay_id) != self._start
+        return self._state() != self._start
+
+    def _state(self) -> tuple:
+        c = self.conversation
+        return c.trip, c.stay_id, dict(c.flight_changes)
 
     # ---------- the tools ----------
 
@@ -140,6 +158,44 @@ class Toolbox:
         self.conversation.stay_id = match.stay_id
         return self.plan()
 
+    def report_flight_change(
+        self,
+        flight: str,
+        new_departure: str | None = None,
+        new_arrival: str | None = None,
+        delay_minutes: int | None = None,
+    ) -> dict:
+        before = self.conversation.plan
+        flights = before and before.flights
+        leg = flights and (flights.outbound if flight == "going" else flights.inbound)
+        if not leg:
+            raise ToolError(f"there is no {flight} flight in the plan, so nothing to change")
+        if new_departure is None and new_arrival is None and delay_minutes is None:
+            raise ToolError("need the new time or the delay: ask the traveller")
+
+        change = make_change(
+            leg,
+            new_depart=time.fromisoformat(new_departure) if new_departure else None,
+            new_arrive=time.fromisoformat(new_arrival) if new_arrival else None,
+            delay_minutes=delay_minutes,
+        )
+        old_changes = dict(self.conversation.flight_changes)
+        if change:
+            self.conversation.flight_changes[leg.flight_id] = change
+        else:
+            self.conversation.flight_changes.pop(leg.flight_id, None)
+
+        try:
+            result = self.plan()  # the ride and the days follow from the new time
+        except ToolError:
+            # The trip no longer works (e.g. landing after the flight home): undo, then say so
+            self.conversation.flight_changes = old_changes
+            self.conversation.plan = before
+            raise
+        after = self.conversation.plan
+        self._show(plan_reply.show_flight_change(before, after, flight), "the flight change")
+        return result
+
     def plan(self) -> dict:
         """Work out what to show for the trip as it stands now."""
         trip = self.conversation.trip
@@ -159,7 +215,7 @@ class Toolbox:
         if trip.needs == ["stay"] and not self.conversation.stay_id:
             return self._offer_stays(trip)
 
-        plan = build_plan(trip, self.conversation.stay_id)
+        plan = build_plan(trip, self.conversation.stay_id, self.conversation.flight_changes)
         if not plan.total_price_inr and not plan.days:
             route = f"{trip.origin} → {trip.destination}"
             self._show(plan_reply.not_covered(route, plannable_places()), "not covered")

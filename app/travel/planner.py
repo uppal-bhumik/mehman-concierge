@@ -12,7 +12,10 @@ from functools import lru_cache
 from pathlib import Path
 from statistics import median_low
 
-from app.models import FlightOption, Itinerary, ItineraryDay, Ride, StayOption, Trip
+from app.models import (
+    FlightChange, FlightOption, Itinerary, ItineraryDay, Ride, StayOption, Trip,
+)
+from app.travel.changes import with_changes
 from app.travel.flights import rank_flights
 from app.travel.places import find_place
 from app.travel.stays import load_stays, stay_options
@@ -30,12 +33,21 @@ def plannable_places() -> list[str]:
     return sorted({s.place for s in load_stays()})
 
 
-def build_plan(trip: Trip, stay_id: str | None = None) -> Itinerary:
-    """The best single plan for a complete trip. `stay_id` fixes the stay they picked."""
+def build_plan(
+    trip: Trip,
+    stay_id: str | None = None,
+    flight_changes: dict[str, FlightChange] | None = None,
+) -> Itinerary:
+    """The best single plan for a complete trip.
+
+    `stay_id` fixes the stay they picked. `flight_changes` are delays they told us about:
+    rides and days are then worked out from the new times.
+    """
     if not trip.is_complete():
         raise ValueError(f"Trip is missing: {trip.missing_fields()}")
 
     flights = rank_flights(trip) if trip.wants("flights") else []
+    flights = [with_changes(option, flight_changes or {}) for option in flights]
 
     # Every combination of flight and stay. `or [None]` keeps going without that part.
     plans = [
@@ -84,7 +96,11 @@ def stays_for(
 ) -> list[StayOption]:
     if not trip.wants("stay"):
         return []
-    nights = (trip.end_date() - arrival_day(trip, flights)).days
+    first_night = arrival_day(trip, flights)
+    if flights and flights.outbound.scheduled_arrive_time:
+        # Landing after midnight because of a delay: the first night is still paid for
+        first_night = flights.outbound.scheduled_arrive_time.date()
+    nights = (trip.end_date() - first_night).days
     options = stay_options(trip.destination, trip.travellers, nights) if nights > 0 else []
     return [o for o in options if stay_id in (None, o.stay.stay_id)]
 
@@ -175,7 +191,8 @@ def plan_days(plan: Itinerary) -> list[ItineraryDay]:
 def arrival_plan(day: date, plan: Itinerary, evening: str) -> ItineraryDay:
     landed = plan.flights.outbound.arrive_time.time() if plan.flights else None
     late = landed is not None and landed >= time(18, 0)
-    activities = ["Check in"] if plan.stay else []
+    before_dawn = landed is not None and landed < time(5, 0)
+    activities = ["Check in and sleep in" if before_dawn else "Check in"] if plan.stay else []
     activities.append("Dinner and rest" if late else evening)
     return ItineraryDay(day=day, title="Arrive", activities=activities)
 

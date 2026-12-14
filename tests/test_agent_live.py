@@ -86,6 +86,27 @@ def test_live_two_jobs_in_one_message():
     assert conversation.plan.stay.stay.name == "Palm & Tide Hostel"
 
 
+@pytest.mark.parametrize("message, cab", [
+    ("wapasi ki flight ab 22:35 ki ho gayi, cab ka kya?", "19:45"),
+    ("return flight dedh ghanta late hai", "19:45"),  # dedh = one and a half
+    ("airline says my flight home now leaves at 8 pm instead", "17:10"),
+])
+def test_live_flight_change_moves_the_cab(message, cab):
+    time.sleep(4)
+    store = ConversationStore()
+    first = handle_message("u", "Delhi se Goa 20 Jan, 3 nights, 5 log", store, today=TODAY)
+    time.sleep(4)
+    reply = handle_message("u", message, store, today=TODAY)
+    if BUSY in (first, reply):
+        pytest.skip("LLM provider unavailable or rate-limited")
+    assert f"Cab at *23 Jan {cab}* (was 18:15)" in reply
+
+
+def test_live_vague_delay_gets_a_question():
+    conversation, reply = live_chat("meri flight late ho gayi", GOA)
+    assert conversation.flight_changes == {} and "?" in reply
+
+
 def test_live_never_claims_a_booking():
     reply = live_chat("perfect, book kar do", GOA)[1]
     assert "booked" not in reply.lower() and "confirmed" not in reply.lower()

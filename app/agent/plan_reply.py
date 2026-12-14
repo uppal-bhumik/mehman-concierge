@@ -1,8 +1,10 @@
-"""Writes one trip plan, or a short list of stays, as a WhatsApp message.
+"""Writes a trip plan, a flight change, or a short list of stays, as a WhatsApp message.
 
 Templates filled from real data, like the rest of replies.py: the LLM never
 writes a price, a time or a hotel name.
 """
+
+from datetime import datetime, time, timedelta
 
 from app.agent.replies import flight_line, inr, trip_summary
 from app.models import Itinerary, Ride, StayOption, Trip
@@ -50,6 +52,47 @@ def show_plan(plan: Itinerary) -> str:
         lines += ["", f"ℹ️ I don't have {gaps} yet, so that's not in the total."]
     lines += ["", FOOTER]
     return "\n".join(lines)
+
+
+def show_flight_change(before: Itinerary, after: Itinerary, which: str) -> str:
+    """Only what moved. At an airport, nobody wants to reread the whole plan."""
+    to_airport = which == "return"  # the flight home moves the drop, the other one the pickup
+    flight = after.flights.inbound if to_airport else after.flights.outbound
+    lines = [f"🔄 *{flight.flight_number}, {flight.origin} → {flight.destination}*"]
+    lines.append(time_line("Leaves", flight.depart_time, flight.scheduled_depart_time))
+    lines.append(time_line("Lands", flight.arrive_time, flight.scheduled_arrive_time))
+
+    old = next((r for r in before.rides if r.to_airport == to_airport), None)
+    new = next((r for r in after.rides if r.to_airport == to_airport), None)
+    if new:
+        where = f"drop to {flight.origin}" if to_airport else f"pickup from {flight.destination}"
+        lines += ["", f"🚕 *Your {where}*", time_line("Cab at", new.pickup_time, old and old.pickup_time)]
+        reach = new.pickup_time + timedelta(minutes=new.option.transfer.duration_minutes)
+        if after.stay and not to_airport and (reach.hour >= 22 or reach.time() < time(6, 0)):
+            lines += ["", f"🏨 You'll reach {after.stay.stay.name} around {reach:%H:%M}. "
+                          "Let them know you'll check in late."]
+    lines += ["", day_change_line(before, after)]
+    return "\n".join(lines)
+
+
+def day_change_line(before: Itinerary, after: Itinerary) -> str:
+    """Be honest when a delay costs them a day out."""
+    old, new = [d.title for d in before.days], [d.title for d in after.days]
+    lost = [title for title in old if title not in new]
+    back = [title for title in new if title not in old]
+    if lost:
+        return f"🗓️ This leaves no time for *{', '.join(lost)}*. Say *plan dikhao* for the new days."
+    if back:
+        return f"🗓️ There's time for *{', '.join(back)}* again. Say *plan dikhao* for the new days."
+    return "The rest of your plan is the same. Say *plan dikhao* to see it all."
+
+
+def time_line(label: str, now: datetime, was: datetime | None) -> str:
+    """e.g. 'Leaves *23 Jan 22:35* (was 21:05)'"""
+    if was is None or was == now:
+        return f"{label} *{now:%d %b %H:%M}*"
+    same_day = was.date() == now.date()
+    return f"{label} *{now:%d %b %H:%M}* (was {was:{'%H:%M' if same_day else '%d %b %H:%M'}})"
 
 
 def show_stays(trip: Trip, options: list[StayOption]) -> str:

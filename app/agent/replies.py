@@ -114,7 +114,8 @@ def flight_line(f: Flight) -> str:
     next_day = " (+1)" if f.arrive_time.date() > f.depart_time.date() else ""
     stops = "direct" if f.stops == 0 else f"{f.stops} stop{'s' if f.stops > 1 else ''}"
     hours, mins = divmod(f.duration_minutes, 60)
+    changed = " · 🔄 new time" if f.scheduled_depart_time else ""
     return (
         f"{f.airline} {f.flight_number} · {f.depart_time:%d %b} {f.origin} {f.depart_time:%H:%M} → "
-        f"{f.destination} {f.arrive_time:%H:%M}{next_day} · {stops} · {hours}h {mins:02d}m"
+        f"{f.destination} {f.arrive_time:%H:%M}{next_day} · {stops} · {hours}h {mins:02d}m{changed}"
     )

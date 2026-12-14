@@ -126,6 +126,73 @@ def test_flights_only_shows_options(store, script):
     assert "*2. ₹19,800* total for 2 · 💰 cheapest" in answer  # ranked below: it has a stop
 
 
+# ---------- plans change: flight delays ----------
+
+
+def test_later_flight_home_moves_the_cab(store, script):
+    after(store, script, GOA)
+    script(tools(("report_flight_change", {"flight": "return", "new_departure": "22:35"})),
+           reply("Cab ka time update kar diya hai"))
+    answer = handle_message("u1", "wapasi ki flight 22:35 ho gayi, cab ka kya?", store)
+    assert "Leaves *23 Jan 22:35* (was 21:05)" in answer
+    assert "Cab at *23 Jan 19:45* (was 18:15)" in answer
+    assert "The rest of your plan is the same" in answer
+
+
+def test_landing_after_midnight_warns_about_the_stay_and_the_lost_day(store, script):
+    after(store, script, GOA)
+    script(tools(("report_flight_change", {"flight": "going", "delay_minutes": 240})), reply("Ok"))
+    answer = handle_message("u1", "4 ghante late", store)
+    assert "Cab at *21 Jan 00:50* (was 20 Jan 20:50)" in answer
+    assert "around 01:40" in answer
+    assert "no time for *Old Goa and Panjim*" in answer
+
+
+def test_delay_is_remembered_when_something_else_changes(store, script):
+    after(store, script, GOA)
+    script(tools(("report_flight_change", {"flight": "return", "new_departure": "22:35"})), reply("Ok"))
+    handle_message("u1", "...", store)
+    script(tools(("update_trip", {"travellers": 3})), reply("Ok"))
+    assert "Drop 23 Jan 19:45 to GOX" in handle_message("u1", "3 log", store)
+
+
+def test_back_on_time_undoes_the_delay(store, script):
+    after(store, script, GOA)
+    for delay in (90, 0):
+        script(tools(("report_flight_change", {"flight": "return", "delay_minutes": delay})), reply("Ok"))
+        answer = handle_message("u1", "...", store)
+    assert "Cab at *23 Jan 18:15* (was 19:45)" in answer
+    assert store.get("u1").flight_changes == {}
+
+
+def test_impossible_change_is_undone(store, script):
+    """So late that it lands after the flight home: refuse, and keep the working plan."""
+    after(store, script, {**GOA, "destination": "Jaipur", "nights": 0})
+    llm = script(tools(("report_flight_change", {"flight": "going", "delay_minutes": 720})),
+                 reply("That won't work."))
+    handle_message("u1", "12 ghante late", store)
+    assert "the flight home leaves before they arrive" in llm.seen[1]
+    assert store.get("u1").flight_changes == {} and store.get("u1").plan is not None
+
+
+@pytest.mark.parametrize("change, error", [
+    ({"flight": "return"}, "ask the traveller"),
+    ({"flight": "return", "new_departure": "half past"}, "Invalid isoformat"),
+])
+def test_unclear_change_is_sent_back_to_the_model(store, script, change, error):
+    after(store, script, GOA)
+    llm = script(tools(("report_flight_change", change)), reply("Kitne baje?"))
+    handle_message("u1", "flight late hai", store)
+    assert error in llm.seen[1]
+
+
+def test_delay_without_a_flight_in_the_plan(store, script):
+    after(store, script, {**GOA, "needs": ["stay", "itinerary"]})
+    llm = script(tools(("report_flight_change", {"flight": "return", "delay_minutes": 60})), reply("Hm"))
+    handle_message("u1", "flight late hai", store)
+    assert "no return flight in the plan" in llm.seen[1]
+
+
 # ---------- the model makes mistakes ----------
 
 
