@@ -19,15 +19,19 @@ from app.agent.approval import make_quote
 from app.language import LANGUAGES, Phrases, named_language, phrases
 from app.agent.checks import check_plan
 from app.agent.merge import merge_trips
-from app.models import Itinerary, StayOption, Trip, TripUpdate
+from app.models import Itinerary, Stay, StayOption, Trip, TripUpdate
 from app.store import Conversation, Fact, Profile
 from app.travel.changes import make_change
 from app.travel.flights import search_flights, served_routes
 from app.travel.places import find_place
 from app.travel.planner import build_plan, plannable_places
-from app.travel.stays import load_stays, search_stays
+from app.travel.stays import load_stays, search_stays, stay_options
+from app.uploads.reader import Reading, ReadPlace
+from app.uploads.ticket import TicketProblem, add_to_trip, read_flights
 
 log = logging.getLogger(__name__)
+
+SURE = 0.8  # below this we ask "is this ...?" before planning a trip around a photo
 
 
 class ToolError(Exception):
@@ -43,7 +47,7 @@ def _tool(name: str, description: str, properties: dict, required: list[str] = [
 
 STAY_TAGS = sorted({tag for stay in load_stays() for tag in stay.tags})
 TRIP_FIELDS = ["needs", "origin", "destination", "trip_type", "depart_date", "return_date",
-               "nights", "travellers", "budget_inr", "about_travellers"]
+               "nights", "travellers", "budget_inr", "about_travellers", "own_outbound", "own_inbound"]
 
 TOOLS = [
     _tool("update_trip",
@@ -64,7 +68,8 @@ TOOLS = [
               "about_travellers": {"type": "string", "description": "Who is going and what matters to "
                                    "them, e.g. 'couple on honeymoon', '2 kids and grandmother, pure "
                                    "veg'. Include what we already knew"},
-              "clear": {"type": "array", "description": "Details they took back",
+              "clear": {"type": "array", "description": "Details they took back. own_outbound / "
+                        "own_inbound: only if they say they no longer use that ticket",
                         "items": {"type": "string", "enum": TRIP_FIELDS}},
           }),
     _tool("search_stays",
@@ -90,6 +95,21 @@ TOOLS = [
               "delay_minutes": {"type": "integer", "description": "If they said how late instead of a "
                                 "time. Total delay from the original time; 0 = back on time"},
           }, ["flight"]),
+    _tool("correct_ticket",
+          "Fix or complete what we read from the ticket they sent, when they tell you a detail was "
+          "read wrongly or give one we couldn't read ('landing 20:20 pe hai'). Not for a delay. Pass "
+          "only what they said.",
+          {
+              "which": {"type": "integer", "description": "Which flight on the ticket: 1 = the first, "
+                        "2 = the second. Default 1"},
+              "from_code": {"type": "string", "description": "3-letter airport code"},
+              "to_code": {"type": "string", "description": "3-letter airport code. Goa has two: GOI "
+                          "(Dabolim) and GOX (Mopa)"},
+              "depart_date": {"type": "string", "description": "YYYY-MM-DD"},
+              "depart_time": {"type": "string", "description": "HH:MM, 24-hour"},
+              "arrive_date": {"type": "string", "description": "YYYY-MM-DD"},
+              "arrive_time": {"type": "string", "description": "HH:MM, 24-hour"},
+          }),
     _tool("ask_to_book",
           "They want to book. Shows the final price and asks for their YES. This does NOT book: "
           "only their own YES does, and the system handles that.", {}),
@@ -122,6 +142,7 @@ class Toolbox:
         self.stay_locked = False  # set when a swap would break the budget: the traveller decides
         self._start = self._state()
         self._render: Callable[[Phrases], str] | None = None  # writes the card, see _show
+        self._header: Callable[[Phrases], str] | None = None  # what we read from a file they sent
         self.shown: str | None = None  # the same in a few words, for the next message
 
     def run(self, name: str, arguments: str) -> dict:
@@ -130,7 +151,8 @@ class Toolbox:
                 "choose_stay": self.choose_stay, "show_plan": self.plan,
                 "report_flight_change": self.report_flight_change,
                 "ask_to_book": self.ask_to_book, "remember_fact": self.remember_fact,
-                "change_language": self.change_language}.get(name)
+                "change_language": self.change_language,
+                "correct_ticket": self.correct_ticket}.get(name)
         if tool is None:
             return {"error": f"there is no tool called {name}"}
         try:
@@ -155,7 +177,8 @@ class Toolbox:
     @property
     def card(self) -> str | None:
         """What the traveller will see under the reply, in their language."""
-        return self._render(self.say) if self._render else None
+        parts = [write(self.say) for write in (self._header, self._render) if write]
+        return "\n\n".join(parts) or None
 
     def changed_anything(self) -> bool:
         """Did this message really change the trip? Used to catch false "I've updated it"s."""
@@ -258,12 +281,116 @@ class Toolbox:
         self.profile.language = code
         return {"from_now_on_write_in": self.say.for_model}
 
+    # ---------- files they sent ----------
+
+    def open_upload(self, reading: Reading) -> dict:
+        """Not a tool: code calls this before any model sees the message."""
+        self.conversation.guess = None
+        self.conversation.quote = None  # so a "yes" about a photo can never be a yes to a price
+        if reading.kind == "flight_ticket":
+            self.conversation.ticket = reading
+            return self._use_ticket()
+        if reading.kind == "place" and reading.place:
+            return self._open_place(reading.place)
+        self._show(lambda say: say("upload_other"), "asked for a ticket or a photo of a place")
+        return {"could_not_use_file": "not a flight ticket or a place"}
+
+    def correct_ticket(self, which: int = 1, **details) -> dict:
+        ticket = self.conversation.ticket
+        if ticket is None:
+            raise ToolError("they haven't sent a ticket. They can send a photo or PDF of it")
+        allowed = {"from_code", "to_code", "depart_date", "depart_time", "arrive_date", "arrive_time"}
+        if not details or set(details) - allowed:
+            raise ToolError(f"pass at least one of {sorted(allowed)}")
+        if not 1 <= which <= len(ticket.flights):
+            raise ToolError(f"we read {len(ticket.flights)} flight(s) on the ticket. If that is wrong, "
+                            "ask for a clearer photo")
+        if "arrive_date" not in details and {"depart_date", "depart_time", "arrive_time"} & set(details):
+            details["arrive_date"] = None  # worked out again from the new times
+        fixed = ticket.model_copy(deep=True)
+        fixed.flights[which - 1] = fixed.flights[which - 1].model_copy(update=details)
+        self.conversation.ticket = fixed
+        return self._use_ticket()
+
+    def _use_ticket(self) -> dict:
+        """Check the ticket, build the trip around it, and plan the rest."""
+        c, home = self.conversation, self.profile.facts.get("home_city")
+        self._header = None
+        try:
+            if c.booking:
+                raise TicketProblem("ticket_booked")
+            journeys = read_flights(c.ticket, self.today)
+            trip = add_to_trip(c.trip, journeys, c.ticket, home and home.value)
+        except TicketProblem as e:
+            problem = e  # Python deletes `e` after this block, but the card is written later
+            self._show(lambda say: replies.ticket_problem(say, problem), f"a problem: {problem.key}")
+            return {"ticket_problem": problem.key, "could_not_read": problem.fields}
+
+        if trip.destination != c.trip.destination:
+            c.stay_id = None
+        c.trip, c.flight_changes = trip, {}  # delays belonged to the old flights
+        result, pnr = self.plan(), c.ticket.pnr
+        # With a full plan below, the flights are already listed there
+        self._header = lambda say: replies.show_ticket(say, [] if c.plan else journeys, pnr)
+        return result
+
+    def _open_place(self, place: ReadPlace) -> dict:
+        stay = next((s for s in load_stays()
+                     if place.hotel and s.name.casefold() in place.hotel.casefold()), None)
+        if stay is None and not (place.name or place.region):
+            self._show(lambda say: say("place_unknown"), "asked where the photo was taken")
+            return {"could_not_recognise_place": True}
+        if stay is None and place.confidence < SURE:
+            self.conversation.guess = place
+            self._show(lambda say: say("place_unsure", place=replies.place_label(say, place)),
+                       f"asked if the photo is {place.name}, {place.region}")
+            return {"asked_traveller_if_photo_is": [place.name, place.region]}
+        return self._use_place(place, stay)
+
+    def _use_place(self, place: ReadPlace, stay: Stay | None) -> dict:
+        """They showed us where they dream of going: offer a trip there."""
+        c = self.conversation
+        names_to_try = [stay and stay.place, place.region, place.name]
+        found = next((p for p in (find_place(n) for n in names_to_try if n) if p), None)
+        self._header = lambda say: say("place_found", place=replies.place_label(say, place, stay))
+        if found is None or found.name not in plannable_places():
+            where = found.name if found else place.region or place.name
+            self._show(lambda say: plan_reply.not_covered(say, say.name(where), plannable_places()),
+                       "not covered")
+            return {"not_covered": where, "covered": plannable_places()}
+
+        going = c.trip.destination
+        if c.booking or going not in (None, found.name) or (c.plan and not stay):
+            # A photo is not a decision: never drop the trip they are planning
+            key = "place_on_trip" if going == found.name else "place_other_trip"
+            self._show(lambda say: say(key, place=say.name(going)),
+                       f"a photo of {found.name}. Their trip to {going} is unchanged")
+            return {"photo_shows": found.name, "trip_unchanged": going}
+        if c.plan:  # a hotel on the trip they are planning: give its price
+            trip = c.trip
+            options = [o for o in stay_options(going, trip.travellers, nights_of(trip)) if o.stay == stay]
+            self._show(lambda say: plan_reply.show_stays(say, trip, options), f"stays: {stay.name}")
+            return {"stay_in_photo": describe_stay(options[0])}
+
+        c.trip = merge_trips(c.trip, TripUpdate(destination=found.name))
+        c.stay_id = stay and stay.stay_id
+        result = self.plan()
+        if c.plan is None:  # dates or people still missing: show what it's like there, then ask
+            questions = self._render
+            self._show(lambda say: f"{plan_reply.show_place(say, found.name, stay)}\n\n{questions(say)}",
+                       f"an introduction to {found.name}, and {self.shown}")
+        return result
+
+    # ---------- booking ----------
+
     def ask_to_book(self) -> dict:
         self._refuse_if_booked()
         plan = self.conversation.plan
         if plan is None:
             raise ToolError("there is no complete plan to book yet. They need to pick a stay, or "
                             "give the missing details")
+        if not plan.total_price_inr:
+            raise ToolError("there is nothing in this plan to book: they already have their flights")
         self.conversation.quote = make_quote(plan)
         self._show(lambda say: plan_reply.show_quote(say, plan), "the final price, waiting for YES")
         return {"asked_for_yes_at_total_inr": plan.total_price_inr,
@@ -352,7 +479,7 @@ def describe_stay(option: StayOption) -> dict:
 
 def describe_plan(plan: Itinerary) -> dict:
     flights = plan.flights and [
-        f"{f.flight_number} {f.origin} {f.depart_time:%d %b %H:%M} to {f.destination} {f.arrive_time:%H:%M}"
+        f"{'own ticket, not in the total: ' if f.own_ticket else ''}{f.flight_number} {f.origin} {f.depart_time:%d %b %H:%M} to {f.destination} {f.arrive_time:%H:%M}"
         for f in (plan.flights.outbound, plan.flights.inbound) if f
     ]
     rides = [

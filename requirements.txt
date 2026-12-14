@@ -4,4 +4,7 @@ pydantic
 pydantic-settings
 httpx
 openai
+pdfplumber
+pillow
+tzdata
 pytest

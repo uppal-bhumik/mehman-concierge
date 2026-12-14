@@ -8,7 +8,10 @@ from datetime import datetime, time, timedelta
 
 from app.agent.replies import flight_line, inr, trip_summary
 from app.language import Phrases
-from app.models import Booking, Itinerary, ItineraryDay, Ride, StayOption, Trip
+from app.models import Booking, Itinerary, ItineraryDay, Ride, Stay, StayOption, Trip
+from app.travel.planner import load_activities
+from app.travel.stays import load_stays
+from app.travel.visas import VisaRule, visa_rule
 
 
 def show_plan(
@@ -22,12 +25,15 @@ def show_plan(
         if trip.travellers > 1:
             total += f" · {say('each', amount=inr(plan.per_person_inr))}"
         lines.append(total)
+        if trip.own_outbound or trip.own_inbound:
+            lines.append(say("ticket_not_in_total"))
     if plan.over_budget_inr:
         why = "over_budget_stay" if stay_was_picked else "over_budget_lowest"
         lines.append(say(why, amount=inr(plan.over_budget_inr)))
 
     if plan.flights:
-        lines += ["", say("flights_title", amount=inr(plan.flights.total_price_inr))]
+        to_pay = plan.flights.total_price_inr  # 0 when they already have both tickets
+        lines += ["", say("flights_title", amount=inr(to_pay)) if to_pay else say("flights_title_own")]
         lines.append(say("go", flight=flight_line(say, plan.flights.outbound)))
         if plan.flights.inbound:
             lines.append(say("back", flight=flight_line(say, plan.flights.inbound)))
@@ -39,6 +45,9 @@ def show_plan(
     if plan.days:
         lines += ["", say("days_title"), *(day_line(say, day) for day in plan.days)]
 
+    visa = visa_rule(trip.destination)
+    if visa:
+        lines += ["", visa_note(say, visa)]
     if plan.unavailable:
         lines += ["", say("gaps", gaps=", ".join(say(f"gap_{need}") for need in plan.unavailable))]
     if booking:
@@ -48,13 +57,24 @@ def show_plan(
     return "\n".join(lines)
 
 
+def visa_note(say: Phrases, visa: VisaRule) -> str:
+    """Information only, so it always says when we checked and where to confirm."""
+    checked = f"{say.date(visa.checked)} {visa.checked.year}"
+    return (f"{say(f'visa_{visa.rule}', country=say.name(visa.country), days=visa.days)} "
+            f"{say('visa_check', on=checked, link=visa.link)}")
+
+
 def show_quote(say: Phrases, plan: Itinerary) -> str:
     """Checkpoint 3: exactly what they'd be agreeing to, and how to say yes or no."""
     lines = [say("final_price", amount=inr(plan.total_price_inr)), trip_summary(say, plan.trip), ""]
     if plan.flights:
-        numbers = [f.flight_number for f in (plan.flights.outbound, plan.flights.inbound) if f]
-        lines.append(say("quote_flights", numbers=" + ".join(numbers),
-                         amount=inr(plan.flights.total_price_inr)))
+        both = [f for f in (plan.flights.outbound, plan.flights.inbound) if f]
+        numbers = [f.flight_number for f in both if not f.own_ticket]
+        if numbers:
+            lines.append(say("quote_flights", numbers=" + ".join(numbers),
+                             amount=inr(plan.flights.total_price_inr)))
+        if len(numbers) < len(both):
+            lines.append(say("ticket_not_in_total"))
     if plan.stay:
         lines.append(say("quote_stay", stay=plan.stay.stay.name,
                          nights=say.count("night", plan.stay.nights),
@@ -132,6 +152,20 @@ def show_stays(say: Phrases, trip: Trip, options: list[StayOption]) -> str:
         lines += ["", say("stays_footer_whole_trip")]
     else:
         lines += ["", say("stays_footer_use", stay=options[0].stay.name)]
+    return "\n".join(lines)
+
+
+def show_place(say: Phrases, place: str, stay: Stay | None = None) -> str:
+    """A first taste of a place from a photo: where to stay and what to do. No dates yet, so
+    prices are per night."""
+    stays = [stay] if stay else sorted((s for s in load_stays() if s.place == place),
+                                       key=lambda s: -s.rating)[:3]
+    lines = [say("place_stays")]
+    lines += [f"• {s.name}, {say.name(s.area)} · {say.name(s.kind)} · ⭐ {s.rating} · "
+              f"{say('per_night', amount=inr(s.price_per_night_inr))}" for s in stays]
+    lines += ["", say("place_ideas")]
+    lines += [f"• {say.name(day['title'])}: {say.names(day['activities'])}"
+              for day in load_activities()[place]["days"][:3]]
     return "\n".join(lines)
 
 

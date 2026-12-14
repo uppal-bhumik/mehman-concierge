@@ -92,17 +92,27 @@ def rank_flights(trip: Trip) -> list[FlightOption]:
     if not trip.is_complete():
         raise ValueError(f"Trip is missing: {trip.missing_fields()}")
 
-    outbounds = flights_on(trip.origin, trip.destination, trip.depart_date)
+    # A flight they already have a ticket for is the only choice in that direction
+    def choices(own: Flight | None, origin: str, destination: str, day: date) -> list[Flight]:
+        if own:
+            return [own]
+        return flights_on(origin, destination, day) if trip.wants("flights") else []
+
+    outbounds = choices(trip.own_outbound, trip.origin, trip.destination, trip.depart_date)
+    one_way = [FlightOption(outbound=out, travellers=trip.travellers) for out in outbounds]
 
     if trip.trip_type != "one_way" and trip.end_date():
-        returns = flights_on(trip.destination, trip.origin, trip.end_date())
+        returns = choices(trip.own_inbound, trip.destination, trip.origin, trip.end_date())
         options = [
             FlightOption(outbound=out, inbound=back, travellers=trip.travellers)
             for out, back in product(outbounds, returns)
-            if back.depart_time >= out.arrive_time + MIN_GAP_AT_DESTINATION
+            if (out.own_ticket and back.own_ticket)
+            or back.depart_time >= out.arrive_time + MIN_GAP_AT_DESTINATION
         ]
+        if not options and trip.own_outbound:
+            options = one_way  # we found no way home, but their ticket is still true
     else:
-        options = [FlightOption(outbound=out, travellers=trip.travellers) for out in outbounds]
+        options = one_way
 
     return sorted(options, key=score)
 

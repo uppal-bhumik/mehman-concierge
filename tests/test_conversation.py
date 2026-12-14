@@ -457,7 +457,9 @@ def test_users_do_not_share_state(store, script):
 def test_tool_description_matches_the_model_it_fills():
     """If a trip field is added, the model must be told about it (and the other way round)."""
     described = next(t for t in TOOLS if t["function"]["name"] == "update_trip")
-    assert set(described["function"]["parameters"]["properties"]) == set(TripUpdate.model_fields)
+    fields = set(described["function"]["parameters"]["properties"])
+    # Own flights are filled in by code from a ticket: the model must not be able to invent one
+    assert fields == set(TripUpdate.model_fields) - {"own_outbound", "own_inbound"}
 
 
 @pytest.mark.parametrize("amount, text", [

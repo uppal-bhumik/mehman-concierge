@@ -12,7 +12,8 @@ def merge_trips(known: Trip, update: TripUpdate) -> Trip:
     Raises ValidationError if the result makes no sense (e.g. Goa to Goa). The
     orchestrator shows that error to the model so it can correct itself.
     """
-    changes = update.model_dump(exclude_none=True, exclude={"clear"})
+    # Own flights come from reading a ticket, so an update can only drop them, not write them
+    changes = update.model_dump(exclude_none=True, exclude={"clear", "own_outbound", "own_inbound"})
 
     if changes.get("trip_type") == "one_way":
         changes["return_date"] = None  # switching to one-way drops the old return date

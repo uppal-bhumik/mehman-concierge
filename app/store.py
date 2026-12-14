@@ -3,12 +3,13 @@
 Every WhatsApp message arrives on its own, so for each one we load the state, work on
 it, and save it back. SQLite is a database in a single file: no server to run.
 
-Four tables:
+Five tables:
 - conversations  the trip being planned now (short-term, forgotten after 14 days)
 - users          stable facts about a person (long-term, until they say "forget me")
 - bookings       simulated bookings, which double as past trips
 - messages       which WhatsApp messages we have seen, so a resend isn't answered twice.
                  The text is kept only until the message is answered.
+- uploads        what we read from a ticket or photo. Never the file itself
 """
 
 import logging
@@ -26,6 +27,7 @@ from pydantic import BaseModel, ValidationError
 from app.config import get_settings
 from app.language import LanguageCode
 from app.models import Booking, FlightChange, Itinerary, Quote, Trip
+from app.uploads.reader import Reading, ReadPlace
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +46,9 @@ CREATE TABLE IF NOT EXISTS bookings (
 CREATE TABLE IF NOT EXISTS messages (
     message_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, text TEXT,
     received_at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS uploads (
+    user_id TEXT NOT NULL, file_hash TEXT NOT NULL, reading TEXT NOT NULL, read_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, file_hash));
 """
 
 
@@ -59,6 +64,9 @@ class Conversation(BaseModel):
     booking: Booking | None = None
     choosing_language: bool = False  # we just showed the language menu again
     waiting: str | None = None  # what they asked before picking a language
+    waiting_upload: Reading | None = None  # and what they sent
+    ticket: Reading | None = None  # the latest ticket as read, so they can correct one detail
+    guess: ReadPlace | None = None  # "Is this Palolem Beach?", waiting for a yes
     last_shown: str = "nothing"  # "stays: Coral Cove Resort, ...", so "the first one" makes sense
     history: list[dict[str, str]] = []  # [{"role": "user", "content": "..."}, ...]
 
@@ -168,8 +176,23 @@ class MemoryStore:
     def forget(self, user_id: str) -> None:
         """"Forget me": delete every row about this person, from every table."""
         with self._connect() as db:
-            for table in ("conversations", "users", "bookings", "messages"):
+            for table in ("conversations", "users", "bookings", "messages", "uploads"):
                 db.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
+
+    # ---------- tickets and photos ----------
+
+    def save_reading(self, user_id: str, file_hash: str, reading: Reading) -> None:
+        """So the same file sent twice isn't read (and paid for) twice."""
+        with self._connect() as db:
+            db.execute("INSERT OR REPLACE INTO uploads VALUES (?, ?, ?, ?)",
+                       (user_id, file_hash, reading.model_dump_json(), datetime.now().isoformat()))
+
+    def readings(self, user_id: str) -> dict[str, Reading]:
+        """Everything we read for this person: file hash -> reading, oldest first."""
+        with self._connect() as db:
+            rows = db.execute("SELECT file_hash, reading FROM uploads WHERE user_id = ? ORDER BY read_at",
+                              (user_id,)).fetchall()
+        return {row["file_hash"]: Reading.model_validate_json(row["reading"]) for row in rows}
 
     # ---------- incoming messages ----------
 
@@ -203,6 +226,8 @@ class MemoryStore:
                        ((now - CONVERSATION_LASTS).isoformat(),))
             db.execute("DELETE FROM messages WHERE received_at < ?",
                        ((now - MESSAGE_IDS_LAST).isoformat(),))
+            db.execute("DELETE FROM uploads WHERE read_at < ?",
+                       ((now - CONVERSATION_LASTS).isoformat(),))
 
 
 @lru_cache

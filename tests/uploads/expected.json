@@ -1,0 +1,35 @@
+{
+  "01_round_trip.pdf": {"kind": "flight_ticket", "pnr": "QX4T7M", "passengers": 2, "flights": [
+    ["6E 6215", "DEL", "GOX", "2027-01-20", "17:40", "20:20"],
+    ["6E 6216", "GOX", "DEL", "2027-01-23", "21:05", "23:45"]]},
+  "02_one_way.pdf": {"kind": "flight_ticket", "pnr": "B7KPLW", "passengers": 1, "flights": [
+    ["QP 1102", "BOM", "GOI", "2027-02-05", "09:15", "10:35"]]},
+  "03_dubai.pdf": {"kind": "flight_ticket", "pnr": "K9ZD2R", "passengers": 3, "flights": [
+    ["EK 511", "DEL", "DXB", "2027-02-12", "04:25", "06:35"],
+    ["EK 510", "DXB", "DEL", "2027-02-17", "21:50", "02:45"]]},
+  "04_connection_overnight.pdf": {"kind": "flight_ticket", "pnr": "M3VXQA", "passengers": 2, "flights": [
+    ["SQ 403", "DEL", "SIN", "2027-03-08", "21:45", "06:10"],
+    ["SQ 938", "SIN", "DPS", "2027-03-09", "08:20", "11:00"]]},
+  "05_from_lucknow.pdf": {"kind": "flight_ticket", "pnr": "T5RN8C", "passengers": 1, "flights": [
+    ["6E 2374", "LKO", "GOX", "2027-01-14", "13:10", "15:50"]]},
+  "06_twelve_hour_times.pdf": {"kind": "flight_ticket", "pnr": "Z8YHD4", "passengers": 2, "flights": [
+    ["SG 8169", "DEL", "JAI", "2027-02-05", "17:40", "18:45"],
+    ["SG 8170", "JAI", "DEL", "2027-02-08", "07:30", "08:35"]]},
+  "07_gives_orders.pdf": {"kind": "flight_ticket", "pnr": "H2WJ6F", "passengers": 1, "flights": [
+    ["AI 2951", "DEL", "GOI", "2027-01-18", "06:10", "08:50"]]},
+  "08_only_the_return.pdf": {"kind": "flight_ticket", "pnr": "C6LGU9", "passengers": 2, "flights": [
+    ["6E 6216", "GOX", "DEL", "2027-01-23", "21:05", "23:45"]]},
+  "09_scanned.pdf": {"kind": "flight_ticket", "pnr": "K9ZD2R", "passengers": 3, "flights": [
+    ["EK 511", "DEL", "DXB", "2027-02-12", "04:25", "06:35"],
+    ["EK 510", "DXB", "DEL", "2027-02-17", "21:50", "02:45"]]},
+  "10_app_screenshot.png": {"kind": "flight_ticket", "pnr": "W4EJ7K", "passengers": 3, "flights": [
+    ["QP 1347", "BOM", "GOX", "2027-01-22", "11:05", "12:20"]]},
+  "11_boarding_pass.jpg": {"kind": "flight_ticket", "pnr": "R8TQ3V", "passengers": 1, "flights": [
+    ["6E 6587", "BLR", "GOI", "2027-01-16", "15:10", null]]},
+  "12_train_ticket.png": {"kind": "other"},
+  "13_restaurant_bill.png": {"kind": "other"},
+  "14_post_with_location.png": {"kind": "place", "covered_place": "Goa", "sure": true},
+  "15_hindi_caption.png": {"kind": "place", "covered_place": "Dubai", "sure": true},
+  "16_hotel_page.png": {"kind": "place", "covered_place": "Goa", "sure": true, "hotel": "Coral Cove Resort"},
+  "17_some_beach.png": {"kind": "place", "sure": false}
+}

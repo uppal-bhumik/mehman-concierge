@@ -17,6 +17,7 @@ from app.agent.reviewer import review_plan
 from app.agent.tools import TOOLS, Toolbox, describe_plan
 from app.language import phrases
 from app.store import Conversation, Profile
+from app.uploads.reader import Reading
 
 log = logging.getLogger(__name__)
 
@@ -30,10 +31,26 @@ def run_agent(
     today: date | None = None,
     profile: Profile | None = None,
     past_trips: list = [],
+    upload: Reading | None = None,
 ) -> str:
-    """Handle one message. Updates `conversation` and `profile`, and returns the reply."""
+    """Handle one message. Updates `conversation` and `profile`, and returns the reply.
+
+    An upload is put into the trip by code first. The model is only needed if they also wrote
+    something, or if we know who is travelling and the plan needs a good-sense check.
+    """
     today = today or date.today()
     profile = profile if profile is not None else Profile()
+    toolbox = Toolbox(conversation, profile, text, today)
+    said = text  # what goes into the chat history
+    if upload:
+        result = toolbox.open_upload(upload)
+        said = f"{'(sent a flight ticket)' if upload.kind == 'flight_ticket' else '(sent a photo)'} {text}".strip()
+        if not text and not (conversation.plan and conversation.trip.about_travellers):
+            conversation.remember(said, "", toolbox.shown)
+            return compose(toolbox, "")
+        text = (f"{said}\n[SYSTEM, not the traveller] We have already read their file and used it: "
+                f"{json.dumps(result, ensure_ascii=False)}. Don't repeat the details. Only record what "
+                "their own words add, if anything, then reply.")
     context = describe_state(conversation, today, profile, past_trips)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT + "\n" + context},
@@ -44,7 +61,6 @@ def run_agent(
     # replies are left out: they can hold a total that is no longer true.
     said_by_user = [turn["content"] for turn in conversation.history if turn["role"] == "user"]
     facts = [context, text, *said_by_user]
-    toolbox = Toolbox(conversation, profile, text, today)
     rejections = 0
     reviewed = False
 
@@ -90,7 +106,7 @@ def run_agent(
                 continue
         if not problems:
             log.info("Replied after %d LLM call(s)", round_number)
-            conversation.remember(text, message, toolbox.shown)
+            conversation.remember(said, message, toolbox.shown)
             return compose(toolbox, message)
 
         log.warning("Reply rejected: %s", problems)
@@ -101,7 +117,7 @@ def run_agent(
                          f"sent: {'; '.join(problems)}. Fix it and call reply again."})
 
     # Out of chances. The card comes from our data, so it is safe without the model's words.
-    conversation.remember(text, "", toolbox.shown)
+    conversation.remember(said, "", toolbox.shown)
     return compose(toolbox, "")
 
 
@@ -112,12 +128,21 @@ def describe_state(conversation: Conversation, today: date, profile: Profile, pa
         trip=conversation.trip.model_dump_json(exclude_none=True),
         plan=json.dumps(plan, ensure_ascii=False) if plan else "none yet",
         shown=conversation.last_shown,
+        ticket=describe_ticket(conversation.ticket),
         booking=describe_booking(conversation),
         language=phrases(profile.language).for_model,
         person=json.dumps({name: fact.value for name, fact in profile.facts.items()},
                           ensure_ascii=False) if profile.facts else "nothing yet",
         past=", ".join(f"{t['destination']} ({t['start_date']})" for t in past_trips) or "none",
     )
+
+
+def describe_ticket(ticket: Reading | None) -> str:
+    """As read, so the model can see which detail they are correcting. Without the PNR: with
+    a surname it opens someone's booking, and the model has no use for it."""
+    if ticket is None:
+        return "none sent"
+    return json.dumps([f.model_dump(exclude_none=True) for f in ticket.flights], ensure_ascii=False)
 
 
 def describe_booking(conversation: Conversation) -> str:

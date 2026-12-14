@@ -19,6 +19,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.travel.airports import find_airport
 from app.travel.places import standard_name
 
 # A 3-letter airport code like "DEL" or "DXB".
@@ -34,6 +35,34 @@ PlaceName = Annotated[
     StringConstraints(strip_whitespace=True, min_length=2, max_length=60),
     AfterValidator(standard_name),
 ]
+
+
+# ---------- one flight ----------
+
+
+class Flight(BaseModel):
+    """One one-way flight, per person, in INR: on sale, or from a ticket they already have."""
+
+    flight_id: str
+    airline: str
+    flight_number: str
+    origin: IataCode
+    destination: IataCode
+    depart_time: datetime  # local time at origin
+    arrive_time: datetime  # local time at destination
+    duration_minutes: int = Field(gt=0)  # stored, because local times cross time zones
+    stops: int = Field(ge=0)
+    price_inr: int = Field(ge=0)
+    own_ticket: bool = False  # already bought by the traveller, so it costs nothing more
+    # Filled only after a delay or other change: what the times were before
+    scheduled_depart_time: datetime | None = None
+    scheduled_arrive_time: datetime | None = None
+
+    @model_validator(mode="after")
+    def check_price(self) -> "Flight":
+        if (self.price_inr == 0) != self.own_ticket:
+            raise ValueError("only the traveller's own ticket is free")
+        return self
 
 
 # ---------- the trip ----------
@@ -64,6 +93,9 @@ class Trip(BaseModel):
     # Who is going, in a few words: "2 kids and a 70-year-old, pure veg". Free text on purpose:
     # only the reviewer reads it. No price or date ever depends on it.
     about_travellers: str | None = Field(default=None, max_length=300)
+    # Flights from a ticket they sent us. Only code fills these in, never the model.
+    own_outbound: Flight | None = None
+    own_inbound: Flight | None = None
 
     @field_validator("needs")
     @classmethod
@@ -85,7 +117,24 @@ class Trip(BaseModel):
         if self.budget_per_person_inr and self.travellers:
             # Kept per person, so the total follows when "5 log" becomes "3 log"
             self.budget_inr = self.budget_per_person_inr * self.travellers
+        self._check_own_tickets()
         return self
+
+    def _check_own_tickets(self) -> None:
+        """A bought ticket is a fact: the trip can't quietly move away from it."""
+        for field, flight, day in (("own_outbound", self.own_outbound, self.depart_date),
+                                   ("own_inbound", self.own_inbound, self.end_date())):
+            if flight is None:
+                continue
+            leaves = flight.depart_time.date()
+            place = find_airport(flight.destination if field == "own_outbound" else flight.origin).city
+            if day != leaves or place != self.destination:
+                raise ValueError(
+                    f"they already have a ticket {flight.origin} to {flight.destination} on {leaves}. "
+                    f"Tell them. If they say they no longer use that ticket, put {field} in clear")
+        if self.own_inbound and self.trip_type == "one_way":
+            raise ValueError("they have a return ticket, so it isn't one way. If they no longer use "
+                             "it, put own_inbound in clear")
 
     def wants(self, need: Need) -> bool:
         return self.needs is None or need in self.needs
@@ -133,29 +182,12 @@ class TripUpdate(Trip):
 
     clear: list[
         Literal["needs", "origin", "destination", "trip_type", "depart_date",
-                "return_date", "nights", "travellers", "budget_inr", "about_travellers"]
+                "return_date", "nights", "travellers", "budget_inr", "about_travellers",
+                "own_outbound", "own_inbound"]
     ] = []
 
 
 # ---------- flights ----------
-
-
-class Flight(BaseModel):
-    """One one-way flight quote, per person, in INR."""
-
-    flight_id: str
-    airline: str
-    flight_number: str
-    origin: IataCode
-    destination: IataCode
-    depart_time: datetime  # local time at origin
-    arrive_time: datetime  # local time at destination
-    duration_minutes: int = Field(gt=0)  # stored, because local times cross time zones
-    stops: int = Field(ge=0)
-    price_inr: int = Field(gt=0)
-    # Filled only after a delay or other change: what the times were before
-    scheduled_depart_time: datetime | None = None
-    scheduled_arrive_time: datetime | None = None
 
 
 class FlightChange(BaseModel):

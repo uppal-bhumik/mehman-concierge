@@ -15,6 +15,7 @@ from statistics import median_low
 from app.models import (
     FlightChange, FlightOption, Itinerary, ItineraryDay, Ride, StayOption, Trip,
 )
+from app.travel.airports import find_airport
 from app.travel.changes import with_changes
 from app.travel.flights import rank_flights
 from app.travel.places import find_place
@@ -55,7 +56,7 @@ def build_plan(
     if not trip.is_complete():
         raise ValueError(f"Trip is missing: {trip.missing_fields()}")
 
-    flights = rank_flights(trip) if trip.wants("flights") else []
+    flights = rank_flights(trip) if trip.wants("flights") or trip.own_outbound else []
     flights = [with_changes(option, flight_changes or {}) for option in flights]
 
     # Every combination of flight and stay. `or [None]` keeps going without that part.
@@ -123,7 +124,7 @@ def rides_for(trip: Trip, flights: FlightOption | None) -> list[Ride]:
         options = search_transfers(place.airports[0], place.name, trip.travellers) if place else []
         return [Ride(option=options[0], to_airport=False)] if options else []
 
-    kind = flight_kind(trip)
+    kind = flight_kind(flights)
     rides = []
     landing = search_transfers(flights.outbound.destination, trip.destination, trip.travellers)
     if landing:
@@ -140,9 +141,9 @@ def rides_for(trip: Trip, flights: FlightOption | None) -> list[Ride]:
     return rides
 
 
-def flight_kind(trip: Trip) -> str:
-    same_country = find_place(trip.origin).country == find_place(trip.destination).country
-    return "domestic" if same_country else "international"
+def flight_kind(flights: FlightOption) -> str:
+    start, end = find_airport(flights.outbound.origin), find_airport(flights.outbound.destination)
+    return "domestic" if start.country == end.country else "international"
 
 
 def find_gaps(plan: Itinerary) -> list[str]:
@@ -150,7 +151,8 @@ def find_gaps(plan: Itinerary) -> list[str]:
     trip = plan.trip
     has_night = trip.end_date() is not None and trip.end_date() > arrival_day(trip, plan.flights)
     gaps = []
-    if trip.wants("flights") and not plan.flights:
+    wants_return = trip.trip_type != "one_way" and trip.end_date() is not None
+    if trip.wants("flights") and (not plan.flights or (wants_return and not plan.flights.inbound)):
         gaps.append("flights")
     if trip.wants("stay") and not plan.stay and has_night:  # a day trip needs no hotel
         gaps.append("stay")

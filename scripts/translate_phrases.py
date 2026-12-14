@@ -20,10 +20,12 @@ from openai import APIError  # noqa: E402
 
 from app.agent.llm import get_client  # noqa: E402
 from app.language import DEFAULT, FOLDER, LANGUAGES, letter_scripts, load  # noqa: E402
+from app.travel.airports import load_airports  # noqa: E402
 from app.travel.places import load_places  # noqa: E402
 from app.travel.planner import PLANNER_WORDS, load_activities  # noqa: E402
 from app.travel.stays import load_stays  # noqa: E402
 from app.travel.transfers import load_transfers  # noqa: E402
+from app.travel.visas import load_visas  # noqa: E402
 
 # Strongest first: this runs once, so quality matters more than cost. When one is overloaded
 # or over its limit, the next is tried.
@@ -59,6 +61,7 @@ def travel_words() -> list[str]:
         words.append(place["evening"])
         for day in place["days"]:
             words += [day["title"], *day["activities"]]
+    words += [a.city for a in load_airports().values()] + list(load_visas())
     return list(dict.fromkeys(words))  # no repeats, same order
 
 

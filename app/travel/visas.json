@@ -1,0 +1,7 @@
+[
+  {"country": "United Arab Emirates", "rule": "before", "days": null, "link": "icp.gov.ae", "checked": "2026-12-14"},
+  {"country": "Indonesia", "rule": "on_arrival", "days": 30, "link": "evisa.imigrasi.go.id", "checked": "2026-12-14"},
+  {"country": "Thailand", "rule": "free", "days": 30, "link": "thaievisa.go.th", "checked": "2026-12-14"},
+  {"country": "Singapore", "rule": "before", "days": null, "link": "ica.gov.sg", "checked": "2026-12-14"},
+  {"country": "United Kingdom", "rule": "before", "days": null, "link": "gov.uk/standard-visitor", "checked": "2026-12-14"}
+]

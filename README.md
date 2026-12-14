@@ -15,6 +15,11 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 - Times the pickup to the landing, and the drop-off to the flight home
 - **An agent, not one LLM call:** a model decides which tools to use, so one message can change the
   dates *and* swap the hotel. Code checks every plan and every number before anything is sent
+- **Send a ticket, get the rest of the trip:** a photo, scan or PDF of a flight ticket becomes the trip:
+  cab timed to your real landing, hotel nights, day-by-day plan. Anything it can't read, it asks for
+- **Send a photo of a place:** "this looks like Palolem Beach, Goa", with stays and ideas. If it isn't
+  sure, it asks first
+- **Visa note** for trips abroad (Indian passports), with the date it was checked and the official site
 - **Checks that a plan suits the people:** a second model reviews it, so grandparents don't end up in a
   party hostel. If the better stay breaks the budget, the traveller decides
 - **Books only on a clear YES:** code reads the yes, never a model. Bookings are simulated
@@ -31,7 +36,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 
 ## Planned
 
-- **Screenshot or PDF to trip:** send a ticket, get transfers, hotel check-in and an itinerary
+- **Photos and PDFs over WhatsApp:** today they work in the terminal chat only
 - **Group planning:** collect everyone's dates and budgets, spot conflicts, split the cost
 - **Voice notes:** understand spoken messages in the same languages
 
@@ -44,6 +49,8 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 | Stays and airport rides | **Mock data**, invented hotels and prices |
 | Day-by-day ideas | Hand-written list of real sights. Opening hours aren't checked |
 | Translations | Real, but **not yet checked by native speakers**. Machine translated, then corrected by AI. Code fills in every price and time |
+| Reading tickets and photos (vision LLM) | Real. The file goes to the LLM provider and isn't stored; we keep the flights, booking code and passenger count, no names. Tested only on made-up tickets |
+| Visa notes | A small table checked by hand on 14 Dec 2026. Information only, not live |
 | Flight delays | Told to us by the traveller. No live flight tracking |
 | Booking | **Simulated.** No airline, hotel or payment is contacted |
 | Memory | Real: SQLite file in `data/`. Survives restarts; one server process only |
@@ -58,7 +65,8 @@ python -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env             # macOS/Linux: cp .env.example .env   (then add your LLM key)
 
-python cli.py                      # chat in the terminal
+python cli.py                      # chat in the terminal. To send a file: send C:\path\ticket.pdf
+python eval.py                     # how accurately are tickets and photos read? (uses the LLM)
 python -m pytest -k "not live"     # offline tests, no API calls
 python -m pytest                   # also runs the live LLM tests
 ```
@@ -75,9 +83,12 @@ app/
   phrases/           one file per language
   store.py           memory in SQLite: chats, people, bookings, seen messages
   agent/             orchestrator (the agent loop), its tools, the three checkpoints, reply templates
+  uploads/           opens a file, reads it with a vision model, checks the result
   travel/            trip planner, places, plus mock flights, stays, rides and activities
   whatsapp/          receives and sends messages through the WhatsApp Cloud API
 scripts/
+  make_test_uploads.py   makes the sample tickets in tests/uploads/
   translate_phrases.py   fills in missing translations, for adding texts or a language
+eval.py              measures accuracy with the real model
 tests/
 ```

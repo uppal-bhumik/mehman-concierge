@@ -11,8 +11,8 @@ from datetime import timedelta
 
 from app.language import Phrases, letter_scripts
 from app.models import Itinerary
+from app.travel.airports import find_airport
 from app.travel.flights import load_schedule
-from app.travel.places import find_place
 from app.travel.stays import load_stays
 
 
@@ -27,13 +27,17 @@ def check_plan(plan: Itinerary) -> list[str]:
     total = 0
     if plan.flights:
         listed = {f.flight_number: f.price_inr for f in load_schedule()}
+        own = {f.flight_id for f in (trip.own_outbound, trip.own_inbound) if f}
         for flight in filter(None, (plan.flights.outbound, plan.flights.inbound)):
-            if listed.get(flight.flight_number) != flight.price_inr:
+            if flight.own_ticket:
+                if flight.flight_id not in own:
+                    problems.append(f"{flight.flight_number} isn't on their ticket")
+            elif listed.get(flight.flight_number) != flight.price_inr:
                 problems.append(f"{flight.flight_number} has a price that isn't in our data")
             total += flight.price_inr * trip.travellers
-        if plan.flights.outbound.origin not in find_place(trip.origin).airports:
+        if find_airport(plan.flights.outbound.origin).city != trip.origin:
             problems.append("the flight doesn't leave from the traveller's city")
-        if plan.flights.outbound.destination not in find_place(trip.destination).airports:
+        if find_airport(plan.flights.outbound.destination).city != trip.destination:
             problems.append("the flight doesn't go to the destination")
         home = plan.flights.inbound
         if home and home.depart_time <= plan.flights.outbound.arrive_time:
