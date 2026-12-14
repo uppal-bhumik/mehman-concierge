@@ -1,0 +1,19 @@
+# Secrets: API keys must never enter git history
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local databases (real users' chats will live here from step 1b)
+*.db
+*.sqlite3
+
+# Bhumik's old project, reference only. Deleted once everything is ported.
+away_for_reuse/
+
+# Local notes for Claude Code, including pitch plans (not for the public repo)
+CLAUDE.md
+.claude/
