@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     start_date TEXT NOT NULL, total_inr INTEGER NOT NULL, booked_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS messages (
     message_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, text TEXT,
-    received_at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+    received_at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, media_id TEXT);
 CREATE TABLE IF NOT EXISTS uploads (
     user_id TEXT NOT NULL, file_hash TEXT NOT NULL, reading TEXT NOT NULL, read_at TEXT NOT NULL,
     PRIMARY KEY (user_id, file_hash));
@@ -115,6 +115,8 @@ class MemoryStore:
         with self._connect() as db:
             db.execute("PRAGMA journal_mode=WAL")  # reading doesn't block writing
             db.executescript(SCHEMA)
+            if "media_id" not in {row["name"] for row in db.execute("PRAGMA table_info(messages)")}:
+                db.execute("ALTER TABLE messages ADD COLUMN media_id TEXT")  # a file made before step 7
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -246,17 +248,19 @@ class MemoryStore:
 
     # ---------- incoming messages ----------
 
-    def receive(self, message_id: str, user_id: str, text: str | None) -> bool:
+    def receive(self, message_id: str, user_id: str, text: str | None, media_id: str | None = None) -> bool:
         """Note a message BEFORE telling WhatsApp we have it. False = we've seen it already."""
         with self._connect() as db:
-            added = db.execute("INSERT OR IGNORE INTO messages VALUES (?, ?, ?, ?, 0)",
-                               (message_id, user_id, text, datetime.now().isoformat()))
+            added = db.execute("INSERT OR IGNORE INTO messages (message_id, user_id, text, media_id, received_at) "
+                               "VALUES (?, ?, ?, ?, ?)",
+                               (message_id, user_id, text, media_id, datetime.now().isoformat()))
             return added.rowcount == 1
 
     def finish(self, message_id: str) -> None:
         """Answered: drop the text, keep the ID so a resend is still recognised."""
         with self._connect() as db:
-            db.execute("UPDATE messages SET done = 1, text = NULL WHERE message_id = ?", (message_id,))
+            db.execute("UPDATE messages SET done = 1, text = NULL, media_id = NULL WHERE message_id = ?",
+                       (message_id,))
 
     def unfinished(self) -> list[sqlite3.Row]:
         """Messages we accepted but never answered, because the server died halfway.

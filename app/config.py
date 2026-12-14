@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     whatsapp_phone_number_id: str | None = None  # the test number's ID (not the number)
     whatsapp_verify_token: str | None = None  # any secret string you choose
     whatsapp_app_secret: str | None = None  # App settings -> Basic; used to check signatures
-    whatsapp_api_version: str = "v23.0"
+    whatsapp_api_version: str = "v27.0"
 
 
 @lru_cache  # read .env once, then reuse the same object

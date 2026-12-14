@@ -44,7 +44,7 @@ def handle_message(
     """Read one message and return the bot's reply.
 
     `upload` is a voice note, or a photo or PDF with `text` as its caption. No text and no upload
-    means something we can't read, such as a sticker. `name` is what they call
+    means something we can't read, such as a video. `name` is what they call
     themselves on WhatsApp, so friends in a group can see who is who.
     """
     with store.lock(user_id):
@@ -129,7 +129,7 @@ def _handle(
     if reading:  # its caption is about the file, so it is never read as a command
         return _ask_agent(user_id, text, store, today, reading)
     if not text:
-        return say("only_text")
+        return say("cant_read")
     if is_command("reset", text):
         store.reset(user_id)
         return say("welcome")

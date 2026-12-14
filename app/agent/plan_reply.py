@@ -4,6 +4,7 @@ Templates filled from real data, like the rest of replies.py: the LLM never
 writes a price, a time or a hotel name.
 """
 
+import re
 from datetime import datetime, time, timedelta
 
 from app.agent.replies import flight_line, inr, trip_summary
@@ -39,6 +40,8 @@ def show_plan(
             lines.append(say("back", flight=flight_line(say, plan.flights.inbound)))
     if plan.stay:
         lines += ["", say("stay_title", amount=inr(plan.stay.total_price_inr)), *stay_lines(say, plan.stay)]
+        if wants_veg(trip) and "pure veg" not in plan.stay.stay.tags:
+            lines.append(say("not_pure_veg"))
     if plan.rides:
         lines += ["", say("rides_title", amount=inr(rides_cost(plan)))]
         lines += [ride_line(say, ride) for ride in plan.rides]
@@ -55,6 +58,11 @@ def show_plan(
     else:
         lines += ["", say("plan_footer")]
     return "\n".join(lines)
+
+
+def wants_veg(trip: Trip) -> bool:
+    """Said by code, not left to the model: for many families a wrong kitchen ruins the trip."""
+    return bool(re.search(r"(?<!non)(?<!non[\s-])veg|\bjain\b", trip.about_travellers or "", re.IGNORECASE))
 
 
 def visa_note(say: Phrases, visa: VisaRule) -> str:

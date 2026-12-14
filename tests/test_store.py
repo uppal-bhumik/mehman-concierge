@@ -152,3 +152,16 @@ def test_two_quick_messages_do_not_overwrite_each_other(path, monkeypatch):
         t.join()
     trip = store.get("u1").trip
     assert (trip.travellers, trip.nights) == (5, 3)
+
+
+def test_memory_file_from_before_step_7_still_works(tmp_path):
+    """It has no column for files yet."""
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE messages (message_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, text TEXT, "
+                "received_at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)")
+    old.commit()
+    old.close()
+    store = MemoryStore(path)
+    store.receive("wamid.1", "u1", None, "M1")
+    assert store.unfinished()[0]["media_id"] == "M1"

@@ -77,11 +77,11 @@
     ]
   },
   "phrases": {
-    "welcome": "I'm your travel assistant ✈️\nTell me your trip and I'll plan all of it: flights, stay, rides and what to do.\ne.g. *Delhi to Goa 20 Jan, 3 nights, 2 people, 50k budget*",
+    "welcome": "I'm your travel assistant ✈️\nTell me your trip and I'll plan all of it: flights, stay, rides and what to do.\ne.g. *Delhi to Goa 20 Jan, 3 nights, 2 people, 50k budget*\nYou can also send a voice note 🎙️ or a photo or PDF of your ticket 🎫",
     "language_set": "Great, we'll talk in English from now on. To change it, type *{language}*.",
     "busy": "I'm a bit overloaded right now 🙏 Please send that again in a minute. Your trip is saved.",
     "cant_understand": "Sorry, I couldn't process that 🙏 Please try again, or rephrase it like *Mumbai to Goa 5 Feb, 3 nights, 2 people*",
-    "only_text": "I can only read text messages for now 🙏 Please type your trip details.",
+    "cant_read": "I can read text, voice notes, photos and PDFs, but not this one 🙏 Please send it another way.",
     "forgotten": "Done. I've deleted everything I had about you: your trips, bookings and details.",
     "ask_origin": "Which city are you starting from?",
     "ask_destination": "Where do you want to go?",
@@ -248,7 +248,8 @@
     "kept_group": "Group trip {code}: your name, city, dates, budget and wishes",
     "voice_unclear": "🎙️ I couldn't make out that voice note 🙏 Please try again somewhere quieter, or type it.",
     "voice_too_long": "🎙️ That voice note is too long for me 🙏 Please keep it under 3 minutes.",
-    "voice_type_it": "To be safe, I need this one in writing. Please type *{text}* if you mean it."
+    "voice_type_it": "To be safe, I need this one in writing. Please type *{text}* if you mean it.",
+    "not_pure_veg": "🥗 This stay isn't listed as pure veg. Please check its kitchen before you book."
   },
   "travel": {}
 }

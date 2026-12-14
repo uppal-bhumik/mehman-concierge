@@ -38,11 +38,8 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
   to switch. Code checks that the model wrote in the right script
 - Asks only for missing details, and remembers the trip between messages
 - Covers Goa, Jaipur, Manali, Dubai and Bali (plus flights to Bangkok, Singapore and London)
-- Runs in the terminal, with a webhook for the WhatsApp Cloud API
-
-## Planned
-
-- **Photos, PDFs and voice notes over WhatsApp:** today they work in the terminal chat only
+- Runs in the terminal, and on WhatsApp through the Cloud API: text, photos, PDFs, voice notes, and a
+  list to tap for the language
 
 ## Real vs simulated
 
@@ -55,6 +52,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 | Translations | Real, but **not yet checked by native speakers**. Machine translated, then corrected by AI. Code fills in every price and time |
 | Reading tickets and photos (vision LLM) | Real. The file goes to the LLM provider and isn't stored; we keep the flights, booking code and passenger count, no names. Tested only on made-up tickets |
 | Voice notes | Real. The recording goes to the LLM provider and isn't stored. Tested only on 9 short recordings of a computer voice, **not yet on real people**, noise or strong accents |
+| WhatsApp | Written to Meta's current docs and tested against a pretend WhatsApp. **Not yet tried on a real phone.** People who hide their number behind a WhatsApp username can't be answered yet |
 | Visa notes | A small table checked by hand on 14 Dec 2026. Information only, not live |
 | Flight delays | Told to us by the traveller. No live flight tracking |
 | Booking | **Simulated.** No airline, hotel or payment is contacted |
@@ -78,6 +76,20 @@ python -m pytest -k "not live"     # offline tests, no API calls
 python -m pytest                   # also runs the live LLM tests
 ```
 
+### On WhatsApp
+
+1. At [developers.facebook.com](https://developers.facebook.com) create an app, add WhatsApp, and on its
+   *API Setup* page add your own phone as a test recipient.
+2. Put these in `.env`: `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` (API Setup page),
+   `WHATSAPP_APP_SECRET` (App settings, Basic) and `WHATSAPP_VERIFY_TOKEN` (any secret you make up).
+   The token on the API Setup page stops working after about a day; for longer, make a system user token.
+3. `python scripts/check_whatsapp.py` tells you if they are right. It sends nothing.
+4. `uvicorn app.main:app --port 8000`, and in a second terminal
+   `cloudflared tunnel --url http://localhost:8000`, which prints a public address.
+5. On the app's WhatsApp *Configuration* page set the webhook to `https://<that address>/webhook` with your
+   verify token, and subscribe to the **messages** field.
+6. Send "hi" to the test number.
+
 ## Layout
 
 ```
@@ -95,6 +107,7 @@ app/
   travel/            trip planner, group planner, places, plus mock flights, stays, rides and activities
   whatsapp/          receives and sends messages through the WhatsApp Cloud API
 scripts/
+  check_whatsapp.py      are the WhatsApp keys right?
   make_test_uploads.py   makes the sample tickets in tests/uploads/
   make_test_voice.py     makes the sample voice notes in tests/voice/
   translate_phrases.py   fills in missing translations, for adding texts or a language

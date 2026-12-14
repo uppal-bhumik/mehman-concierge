@@ -467,3 +467,13 @@ def test_tool_description_matches_the_model_it_fills():
 ])
 def test_indian_number_format(amount, text):
     assert inr(amount) == text
+
+
+@pytest.mark.parametrize("about, place, warned", [
+    ("family, pure veg", "Goa", True), ("2 Jain grandparents", "Goa", True),
+    ("couple, non-veg is fine", "Goa", False), ("nonveg lovers", "Goa", False), (None, "Goa", False)])
+def test_veg_travellers_are_told_when_the_kitchen_is_not_pure_veg(store, script, about, place, warned):
+    """The real model wrote the wish down, but didn't tell them that no stay there has it."""
+    trip = GOA | {"destination": place} | ({"about_travellers": about} if about else {})
+    script(tools(("update_trip", trip)), reply("Here you go"), reply("Here you go"))
+    assert ("isn't listed as pure veg" in handle_message("u1", "...", store)) is warned

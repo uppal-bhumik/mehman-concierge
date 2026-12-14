@@ -77,7 +77,7 @@ def test_reading_the_choice(text, code):
 def test_photo_before_choosing_gets_the_menu_then_a_clear_no(store):
     assert handle_message("u1", None, store) == choose_language_text()
     handle_message("u1", "2", store)
-    assert handle_message("u1", None, store) == phrases("hi")("only_text")
+    assert handle_message("u1", None, store) == phrases("hi")("cant_read")
 
 
 # ---------- remembering and switching ----------

@@ -18,19 +18,26 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 
 from app.agent.conversation import handle_message
 from app.config import get_settings
-from app.language import phrases
+from app.language import (
+    LANGUAGE_BUTTON, LANGUAGE_QUESTION, choose_language_text, language_rows, phrases,
+)
 from app.store import get_store, hide
-from app.whatsapp.client import WhatsAppError, send_text
+from app.uploads.files import UploadProblem
+from app.whatsapp.client import WhatsAppError, download, send_list, send_text, show_typing
 
 log = logging.getLogger(__name__)
 router = APIRouter()
+
+# A 👍 under a message isn't a question, and certainly not a yes to a price
+NO_ANSWER_NEEDED = {"reaction", "system"}
 
 
 @dataclass
 class IncomingMessage:
     id: str
     sender: str  # phone number, e.g. "919812345678"
-    text: str | None  # None for photos, voice notes, stickers...
+    text: str | None  # what they wrote, tapped, or put under a photo
+    media_id: str | None = None  # a photo, PDF or voice note, still at WhatsApp
     name: str | None = None  # what they call themselves on WhatsApp
 
 
@@ -60,7 +67,7 @@ async def receive(request: Request, background: BackgroundTasks) -> dict:
 
     for message in parse_messages(json.loads(raw)):
         # Saved before we say "200, got it": if we crash now, we can still answer later
-        if not get_store().receive(message.id, message.sender, message.text):
+        if not get_store().receive(message.id, message.sender, message.text, message.media_id):
             log.info("Skipping duplicate message %s", message.id)
             continue
         background.add_task(process, message)
@@ -72,7 +79,10 @@ def process(message: IncomingMessage) -> None:
     """Runs after the 200 has been sent: think, then reply."""
     log.info("Message from %s", hide(message.sender))  # no text or full number in the logs
     try:
-        send_text(message.sender, handle_message(message.sender, message.text, get_store(), name=message.name))
+        # One at a time per person, so "this is my ticket" doesn't overtake the ticket itself
+        with get_store().lock(message.sender):
+            show_typing(message.id)
+            send_reply(message.sender, think(message))
     except WhatsAppError as e:
         log.error("Could not send reply to %s: %s", hide(message.sender), e)
     except Exception:
@@ -82,6 +92,32 @@ def process(message: IncomingMessage) -> None:
         # Even after an error: a message that breaks us must not be retried forever
         get_store().finish(message.id)
     send_news()
+
+
+def think(message: IncomingMessage) -> str:
+    say = phrases(get_store().get_profile(message.sender).language)
+    upload = None
+    if message.media_id:
+        try:
+            upload = download(message.media_id)
+        except UploadProblem as problem:
+            return say(problem.key)
+        except WhatsAppError as e:
+            log.error("Could not get a file from %s: %s", hide(message.sender), e)
+            return say("busy")  # asks them to send it again
+    return handle_message(message.sender, message.text, get_store(), upload=upload, name=message.name)
+
+
+def send_reply(to: str, reply: str) -> None:
+    """Plain text, except the language question: tapping is easier than typing a number."""
+    menu = choose_language_text()
+    if reply.endswith(menu):
+        try:
+            question = reply.removesuffix(menu) + LANGUAGE_QUESTION  # keeps "🎙️ what we heard"
+            return send_list(to, question, LANGUAGE_BUTTON, language_rows())
+        except WhatsAppError as e:
+            log.warning("Could not send the list, sending text: %s", e)
+    send_text(to, reply)
 
 
 def send_news() -> None:
@@ -105,7 +141,8 @@ def try_to_apologise(to: str) -> None:
 def answer_leftovers() -> None:
     """After a restart: answer messages we accepted but never replied to."""
     for row in get_store().unfinished():
-        process(IncomingMessage(id=row["message_id"], sender=row["user_id"], text=row["text"]))
+        process(IncomingMessage(id=row["message_id"], sender=row["user_id"], text=row["text"],
+                                media_id=row["media_id"]))
 
 
 def parse_messages(payload: dict) -> list[IncomingMessage]:
@@ -120,10 +157,29 @@ def parse_messages(payload: dict) -> list[IncomingMessage]:
             value = change.get("value", {})
             names = {c.get("wa_id"): c.get("profile", {}).get("name") for c in value.get("contacts", [])}
             for msg in value.get("messages", []):
-                text = msg.get("text", {}).get("body") if msg.get("type") == "text" else None
-                found.append(IncomingMessage(id=msg["id"], sender=msg["from"], text=text,
+                if msg.get("type") in NO_ANSWER_NEEDED:
+                    continue
+                if not msg.get("from"):
+                    # People with a WhatsApp username can hide their number. We can't answer them yet
+                    log.warning("Skipping message %s: no phone number", msg.get("id"))
+                    continue
+                text, media_id = read_content(msg)
+                found.append(IncomingMessage(id=msg["id"], sender=msg["from"], text=text, media_id=media_id,
                                              name=names.get(msg["from"])))
     return found
+
+
+def read_content(msg: dict) -> tuple[str | None, str | None]:
+    """(text, id of a file). Both None for what we can't use: a video, a sticker, a location."""
+    kind = msg.get("type")
+    content = msg.get(kind) or {}
+    if kind == "text":
+        return content.get("body"), None
+    if kind in ("image", "document", "audio"):
+        return content.get("caption"), content.get("id")
+    if kind == "interactive":  # they tapped a row of our list. Its id is a language's name
+        return content.get("list_reply", {}).get("id"), None
+    return None, None
 
 
 # ---------- safety: signatures ----------

@@ -75,11 +75,11 @@
     ]
   },
   "phrases": {
-    "welcome": "Main hoon aapka travel assistant ✈️\nApne trip ke baare mein batao aur sab main plan kar dunga: flights, stay, rides aur kya ghoomna hai.\njaise *Delhi to Goa 20 Jan, 3 nights, 2 people, 50k budget*",
+    "welcome": "Main hoon aapka travel assistant ✈️\nApne trip ke baare mein batao aur sab main plan kar dunga: flights, stay, rides aur kya ghoomna hai.\njaise *Delhi to Goa 20 Jan, 3 nights, 2 people, 50k budget*\nVoice note 🎙️ ya apne ticket ki photo ya PDF 🎫 bhi bhej sakte hain",
     "language_set": "Great! Ab se hum Hinglish mein baat karenge. Ise change karne ke liye *{language}* type karo.",
     "busy": "Abhi thoda zyada load hai 🙏 Bas ek minute mein dobara message bhejo. Aapka trip saved hai.",
     "cant_understand": "Sorry, main samajh nahi paaya 🙏 Please dobara try karo, ya aise likho: *Mumbai to Goa 5 Feb, 3 nights, 2 people*",
-    "only_text": "Abhi ke liye main sirf text messages hi padh sakta hoon 🙏 Trip details type karke bhejo.",
+    "cant_read": "Main text, voice note, photo aur PDF samajh sakta hoon, par yeh nahi 🙏 Please kisi aur tarah se bhejiye.",
     "forgotten": "Done! Maine aapki saari details delete kar di hain: trips, bookings aur baaki sab info.",
     "ask_origin": "Aap kaunse city se start kar rahe ho?",
     "ask_destination": "Kahan jaane ka plan hai?",
@@ -246,7 +246,8 @@
     "kept_group": "Group trip {code}: aapka naam, city, dates, budget aur pasand",
     "voice_unclear": "🎙️ Voice note samajh nahi aaya 🙏 Please thodi shaant jagah se dobara bhejiye, ya type kar dijiye.",
     "voice_too_long": "🎙️ Yeh voice note bahut lamba hai 🙏 Please 3 minute se chhota bhejiye.",
-    "voice_type_it": "Yeh baat mujhe likh kar chahiye, taaki galti na ho. Pakka hai toh *{text}* type kar dijiye."
+    "voice_type_it": "Yeh baat mujhe likh kar chahiye, taaki galti na ho. Pakka hai toh *{text}* type kar dijiye.",
+    "not_pure_veg": "🥗 Yeh stay pure veg ke taur pe listed nahi hai. Book karne se pehle kitchen ke baare mein pooch lijiye."
   },
   "travel": {
     "Delhi": "Delhi",

@@ -122,8 +122,22 @@ def read_choice(text: str) -> LanguageCode | None:
     return found.pop() if len(found) == 1 else None
 
 
+LANGUAGE_QUESTION = "🙏 Namaste! Which language shall we talk in?\nआप किस भाषा में बात करना चाहेंगे?"
+LANGUAGE_BUTTON = "Choose / चुनिए"  # up to 20 letters
+
+
+def language_rows() -> list[dict[str, str]]:
+    """The same menu as a WhatsApp list to tap. A tap sends back the language's name, not its
+    number: an old list may be tapped weeks later, when "2" could mean a vote."""
+    rows = []
+    for code in LANGUAGES:
+        title, _, rest = load(code)["own_name"].partition(" (")
+        row = {"id": load(code)["called"][0], "title": title}
+        rows.append(row | {"description": rest.rstrip(")")} if rest else row)
+    return rows
+
+
 def choose_language_text() -> str:
     """The first thing anyone sees, so it can't assume a language."""
     menu = [f"*{n}.* {load(code)['own_name']}" for n, code in enumerate(LANGUAGES, start=1)]
-    return "\n".join(["🙏 Namaste! Which language shall we talk in?", "आप किस भाषा में बात करना चाहेंगे?",
-                      "", *menu, "", "Reply with a number, e.g. *2*"])
+    return "\n".join([LANGUAGE_QUESTION, "", *menu, "", "Reply with a number, e.g. *2*"])
