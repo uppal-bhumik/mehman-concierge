@@ -31,7 +31,22 @@ def whole_number(value: object) -> int | None:
     return int(value) if str(value).isdecimal() else None
 
 
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+
+
+def plain_date(value: object) -> str | None:
+    """"16 JAN" -> "01-16", "16 Jan 2027" -> "2027-01-16". We ask the model for this form, but
+    it sometimes copies the date as printed, which is just as good."""
+    text = clean(value)
+    match = re.fullmatch(r"(\d{1,2})[\s\-]*([a-z]{3})[a-z]*[\s\-,']*(\d{4}|\d{2})?", text or "", re.IGNORECASE)
+    if not match or match[2].lower() not in MONTHS:
+        return text
+    year = f"20{match[3][-2:]}-" if match[3] else ""
+    return f"{year}{MONTHS.index(match[2].lower()) + 1:02}-{int(match[1]):02}"
+
+
 Text = Annotated[str | None, BeforeValidator(clean)]
+Date = Annotated[str | None, BeforeValidator(plain_date)]
 Count = Annotated[int | None, BeforeValidator(whole_number)]
 
 
@@ -53,9 +68,9 @@ class ReadFlight(AsRead):
     from_city: Text = None
     to_code: Text = None
     to_city: Text = None
-    depart_date: Text = None  # YYYY-MM-DD, or MM-DD if no year is printed
+    depart_date: Date = None  # YYYY-MM-DD, or MM-DD if no year is printed
     depart_time: Text = None  # HH:MM, 24-hour
-    arrive_date: Text = None
+    arrive_date: Date = None
     arrive_time: Text = None
 
 
@@ -151,9 +166,6 @@ def keep_printed(reading: Reading, text: str) -> Reading:
     if reading.pnr and reading.pnr.upper() not in squashed:
         reading.pnr = None
     return reading
-
-
-MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 
 
 def date_is_printed(value: str, text: str) -> bool:

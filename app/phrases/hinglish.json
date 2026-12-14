@@ -243,7 +243,10 @@
     "group_no_files": "Group trip mein abhi ticket ya photo nahi chalti 🙏 Please type karke bataiye.",
     "member_n": "Traveller {n}",
     "fact_name": "Naam",
-    "kept_group": "Group trip {code}: aapka naam, city, dates, budget aur pasand"
+    "kept_group": "Group trip {code}: aapka naam, city, dates, budget aur pasand",
+    "voice_unclear": "🎙️ Voice note samajh nahi aaya 🙏 Please thodi shaant jagah se dobara bhejiye, ya type kar dijiye.",
+    "voice_too_long": "🎙️ Yeh voice note bahut lamba hai 🙏 Please 3 minute se chhota bhejiye.",
+    "voice_type_it": "Yeh baat mujhe likh kar chahiye, taaki galti na ho. Pakka hai toh *{text}* type kar dijiye."
   },
   "travel": {
     "Delhi": "Delhi",

@@ -22,6 +22,7 @@ from app.language import (
 from app.store import Conversation, MemoryStore, hide
 from app.uploads.files import UploadProblem
 from app.uploads.reader import Reading, clean, read_upload
+from app.uploads.voice import is_voice, listen
 
 log = logging.getLogger(__name__)
 
@@ -42,8 +43,8 @@ def handle_message(
 ) -> str:
     """Read one message and return the bot's reply.
 
-    `upload` is a photo or PDF, and then `text` is its caption. No text and no upload means
-    something we can't read, such as a voice note or a sticker. `name` is what they call
+    `upload` is a voice note, or a photo or PDF with `text` as its caption. No text and no upload
+    means something we can't read, such as a sticker. `name` is what they call
     themselves on WhatsApp, so friends in a group can see who is who.
     """
     with store.lock(user_id):
@@ -54,6 +55,8 @@ def handle_message(
         reading = None
         if upload:
             try:
+                if is_voice(upload):
+                    return _handle_voice(user_id, upload, store, today)
                 reading = _read(user_id, upload, store)
             except UploadProblem as problem:
                 return phrases(store.get_profile(user_id).language)(problem.key)
@@ -61,6 +64,24 @@ def handle_message(
                 log.error("%s: %s", hide(user_id), e)
                 return phrases(store.get_profile(user_id).language)("busy")
         return _handle(user_id, (text or "").strip(), store, today, reading)
+
+
+def _handle_voice(user_id: str, upload: bytes, store: MemoryStore, today: date | None) -> str:
+    """Write it down, then treat it like a typed message. They always see what we heard, so a
+    wrong word is noticed. Neither the recording nor a copy of it is kept."""
+    profile = store.get_profile(user_id)
+    heard = listen(upload, phrases(profile.language) if profile.language else None)
+    if must_be_typed(heard):
+        answer = phrases(profile.language)("voice_type_it", text=heard.strip(" .!?।"))
+    else:
+        answer = _handle(user_id, heard, store, today)
+    return f"🎙️ “{heard}”\n\n{answer}"
+
+
+def must_be_typed(heard: str) -> bool:
+    """Spending money and deleting things need a typed word: hearing can go wrong, and anyone
+    near the phone can speak."""
+    return any(is_command(command, heard) for command in ("yes", "forget", "leave_group"))
 
 
 def _read(user_id: str, upload: bytes, store: MemoryStore) -> Reading:

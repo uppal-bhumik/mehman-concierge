@@ -245,7 +245,10 @@
     "group_no_files": "I can't use tickets or photos in a group trip yet 🙏 Please type it instead.",
     "member_n": "Traveller {n}",
     "fact_name": "Name",
-    "kept_group": "Group trip {code}: your name, city, dates, budget and wishes"
+    "kept_group": "Group trip {code}: your name, city, dates, budget and wishes",
+    "voice_unclear": "🎙️ I couldn't make out that voice note 🙏 Please try again somewhere quieter, or type it.",
+    "voice_too_long": "🎙️ That voice note is too long for me 🙏 Please keep it under 3 minutes.",
+    "voice_type_it": "To be safe, I need this one in writing. Please type *{text}* if you mean it."
   },
   "travel": {}
 }

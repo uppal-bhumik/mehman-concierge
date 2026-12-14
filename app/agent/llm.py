@@ -42,6 +42,11 @@ def ask_reader(messages: list[dict]) -> str:
     return _ask_for_json(get_settings().vision_model, messages)
 
 
+def ask_transcriber(messages: list[dict]) -> str:
+    """Writes down a voice note. No tools: it can only say what it hears, as JSON text."""
+    return _ask_for_json(get_settings().voice_model, messages)
+
+
 def _ask_for_json(model: str | None, messages: list[dict]) -> str:
     try:
         response = get_client().chat.completions.create(

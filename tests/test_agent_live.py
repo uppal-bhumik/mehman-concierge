@@ -258,3 +258,25 @@ def test_live_planning_with_friends_starts_a_group():
         pytest.skip("LLM provider unavailable or rate-limited")
     assert store.get("u").group_code
     assert "JOIN GOA" in reply
+
+
+# ---------- voice notes ----------
+
+
+VOICE = Path(__file__).parent / "voice"
+
+
+@pytest.mark.parametrize("name, language, expected", [
+    ("v4_gujarati.ogg", "gu", {"origin": "Ahmedabad", "destination": "Goa", "depart_date": date(2027, 1, 20)}),
+    ("v5_marathi.ogg", "mr", {"origin": "Pune", "destination": "Goa", "travellers": 3}),
+    ("v7_tamil.ogg", "ta", {"origin": "Chennai", "destination": "Goa", "travellers": 2}),
+])
+def test_live_voice_note_fills_the_trip(name, language, expected):
+    """From sound to trip: writes it down, then the agent acts on it."""
+    store = speaks(new_store(), "u", language)
+    time.sleep(4)
+    reply = handle_message("u", None, store, TODAY, upload=(VOICE / name).read_bytes())
+    if phrases(language)("busy") in reply:
+        pytest.skip("LLM provider unavailable or rate-limited")
+    trip = store.get("u").trip
+    assert {field: getattr(trip, field) for field in expected} == expected

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     openai_model: str = "gemini-3.5-flash-lite"
     reviewer_model: str | None = None  # second opinion on plans; None = same model as above
     vision_model: str | None = None  # reads tickets and photos; must accept images. None = same
+    voice_model: str | None = None  # writes down voice notes; must accept audio. None = same
 
     database_path: Path = ROOT / "data" / "mehman.db"  # everything we remember
 

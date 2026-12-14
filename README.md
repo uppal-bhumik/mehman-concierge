@@ -23,6 +23,8 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
   language. It finds dates that suit everyone (or says who can't come), plans flights from each
   person's city to one shared stay, runs a vote and splits the cost to the rupee. Nobody sees anyone
   else's budget, not even the model that answers them
+- **Voice notes** in all seven languages: written down, then handled like a typed message. The reply starts
+  with what it heard, so a wrong word is noticed. Booking and deleting always need a typed word
 - **Visa note** for trips abroad (Indian passports), with the date it was checked and the official site
 - **Checks that a plan suits the people:** a second model reviews it, so grandparents don't end up in a
   party hostel. If the better stay breaks the budget, the traveller decides
@@ -40,8 +42,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 
 ## Planned
 
-- **Photos and PDFs over WhatsApp:** today they work in the terminal chat only
-- **Voice notes:** understand spoken messages in the same languages
+- **Photos, PDFs and voice notes over WhatsApp:** today they work in the terminal chat only
 
 ## Real vs simulated
 
@@ -53,6 +54,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 | Day-by-day ideas | Hand-written list of real sights. Opening hours aren't checked |
 | Translations | Real, but **not yet checked by native speakers**. Machine translated, then corrected by AI. Code fills in every price and time |
 | Reading tickets and photos (vision LLM) | Real. The file goes to the LLM provider and isn't stored; we keep the flights, booking code and passenger count, no names. Tested only on made-up tickets |
+| Voice notes | Real. The recording goes to the LLM provider and isn't stored. Tested only on 9 short recordings of a computer voice, **not yet on real people**, noise or strong accents |
 | Visa notes | A small table checked by hand on 14 Dec 2026. Information only, not live |
 | Flight delays | Told to us by the traveller. No live flight tracking |
 | Booking | **Simulated.** No airline, hotel or payment is contacted |
@@ -69,9 +71,9 @@ python -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env             # macOS/Linux: cp .env.example .env   (then add your LLM key)
 
-python cli.py                      # chat in the terminal. To send a file: send C:\path\ticket.pdf
+python cli.py                      # chat in the terminal. To send a file or voice note: send C:\path\ticket.pdf
                                    # to play a group: "as rahul" to become Rahul, "as me" to go back
-python eval.py                     # how accurately are tickets and photos read? (uses the LLM)
+python eval.py                     # how accurately are tickets, photos and voice notes read? (uses the LLM)
 python -m pytest -k "not live"     # offline tests, no API calls
 python -m pytest                   # also runs the live LLM tests
 ```
@@ -89,11 +91,12 @@ app/
   store.py           memory in SQLite: chats, people, bookings, seen messages
   agent/             orchestrator (the agent loop), its tools, the three checkpoints, reply templates,
                      and group trips: joining, voting, news for the others
-  uploads/           opens a file, reads it with a vision model, checks the result
+  uploads/           opens a photo, PDF or voice note, has a model read it, checks the result
   travel/            trip planner, group planner, places, plus mock flights, stays, rides and activities
   whatsapp/          receives and sends messages through the WhatsApp Cloud API
 scripts/
   make_test_uploads.py   makes the sample tickets in tests/uploads/
+  make_test_voice.py     makes the sample voice notes in tests/voice/
   translate_phrases.py   fills in missing translations, for adding texts or a language
 eval.py              measures accuracy with the real model
 tests/

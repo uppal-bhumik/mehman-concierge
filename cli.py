@@ -2,7 +2,7 @@
 
 Run:  python cli.py
 Type 'new trip' to start over, 'quit' to exit.
-Send a ticket or a photo:  send C:\\Downloads\\ticket.pdf  (add a caption after it if you like;
+Send a ticket, a photo or a voice note:  send C:\\Downloads\\ticket.pdf  (add a caption after it if you like;
 put the path in "quotes" if it has spaces).
 Play a group: type  as rahul  to become someone else, with a separate chat, and  as me  to go back.
 """

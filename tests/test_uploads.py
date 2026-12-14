@@ -455,3 +455,12 @@ def test_time_zones_agree_with_our_flight_list():
 def test_impossible_ticket_raises():
     with pytest.raises(TicketProblem):
         read_flights(Reading(kind="flight_ticket"), TODAY)
+
+
+@pytest.mark.parametrize("written, plain", [
+    ("16 JAN", "01-16"), ("16 Jan 2027", "2027-01-16"), ("5-Feb-27", "2027-02-05"), ("2027-01-16", "2027-01-16"),
+    ("01-16", "01-16"), ("16 Foo", "16 Foo"), (None, None),
+])
+def test_dates_copied_as_printed_are_understood(written, plain):
+    """The real model did this on a boarding pass, and we asked for a date it had already read."""
+    assert ReadFlight(depart_date=written).depart_date == plain

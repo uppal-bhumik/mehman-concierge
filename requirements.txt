@@ -6,5 +6,6 @@ httpx
 openai
 pdfplumber
 pillow
+av
 tzdata
 pytest
