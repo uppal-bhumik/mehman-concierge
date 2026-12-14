@@ -9,7 +9,7 @@ show also set `card`: the exact text for the traveller, filled from real data.
 
 import json
 import logging
-from datetime import time
+from datetime import date, time
 
 from pydantic import ValidationError
 
@@ -18,7 +18,7 @@ from app.agent.approval import make_quote
 from app.agent.checks import check_plan
 from app.agent.merge import merge_trips
 from app.models import Itinerary, StayOption, Trip, TripUpdate
-from app.store import Conversation
+from app.store import Conversation, Fact, Profile
 from app.travel.changes import make_change
 from app.travel.flights import search_flights, served_routes
 from app.travel.places import find_place
@@ -91,6 +91,14 @@ TOOLS = [
     _tool("ask_to_book",
           "They want to book. Shows the final price and asks for their YES. This does NOT book: "
           "only their own YES does, and the system handles that.", {}),
+    _tool("remember_fact",
+          "Remember a lasting fact they told you about themselves, for future trips. Only what they "
+          "said about themselves, never a guess, and not details of this one trip.",
+          {
+              "name": {"type": "string", "enum": ["home_city", "diet", "language", "budget_style",
+                                                  "usual_companions"]},
+              "value": {"type": "string", "description": "Short, in English"},
+          }, ["name", "value"]),
     _tool("show_plan", "Show the current plan again, unchanged.", {}),
     _tool("reply",
           "Finish. Send this short message, with the latest plan or list added below it by the system.",
@@ -101,8 +109,10 @@ TOOLS = [
 class Toolbox:
     """Runs tools for one incoming message."""
 
-    def __init__(self, conversation: Conversation) -> None:
+    def __init__(self, conversation: Conversation, profile: Profile, text: str, today: date) -> None:
         self.conversation = conversation
+        self.profile = profile
+        self.text, self.today = text, today  # the message being answered: where a fact came from
         self.stay_locked = False  # set when a swap would break the budget: the traveller decides
         self._start = self._state()
         self.card: str | None = None  # what the traveller will see under the reply
@@ -113,7 +123,7 @@ class Toolbox:
         tool = {"update_trip": self.update_trip, "search_stays": self.search_stays,
                 "choose_stay": self.choose_stay, "show_plan": self.plan,
                 "report_flight_change": self.report_flight_change,
-                "ask_to_book": self.ask_to_book}.get(name)
+                "ask_to_book": self.ask_to_book, "remember_fact": self.remember_fact}.get(name)
         if tool is None:
             return {"error": f"there is no tool called {name}"}
         try:
@@ -133,7 +143,7 @@ class Toolbox:
 
     def _state(self) -> tuple:
         c = self.conversation
-        return c.trip, c.stay_id, dict(c.flight_changes)
+        return c.trip, c.stay_id, dict(c.flight_changes), dict(self.profile.facts)
 
     # ---------- the tools ----------
 
@@ -208,6 +218,13 @@ class Toolbox:
         after = self.conversation.plan
         self._show(plan_reply.show_flight_change(before, after, flight), "the flight change")
         return result
+
+    def remember_fact(self, name: str, value: str) -> dict:
+        fact = Fact(value=value[:100], said=self.text[:200], on=self.today)
+        # Validating the whole profile rejects any fact name that isn't on our list
+        checked = Profile.model_validate({"facts": {**self.profile.facts, name: fact}})
+        self.profile.facts = checked.facts
+        return {"remembered": {name: fact.value}}
 
     def ask_to_book(self) -> dict:
         self._refuse_if_booked()

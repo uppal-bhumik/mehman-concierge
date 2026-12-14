@@ -8,7 +8,7 @@ import sys
 
 from app.agent.conversation import handle_message
 from app.agent.replies import WELCOME
-from app.store import ConversationStore
+from app.store import get_store
 
 USER_ID = "cli-user"  # on WhatsApp this will be the sender's phone number
 
@@ -17,7 +17,7 @@ def main() -> None:
     # Windows terminals may not print ₹, ✈️ or → without this
     sys.stdout.reconfigure(encoding="utf-8")
 
-    store = ConversationStore()
+    store = get_store()  # the same file as last time, so it remembers you
     print(f"Bot: {WELCOME}\n")
 
     while True:

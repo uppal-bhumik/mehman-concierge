@@ -8,7 +8,10 @@ __pycache__/
 .pytest_cache/
 
 # Local databases (real users' chats will live here from step 1b)
+data/
 *.db
+*.db-wal
+*.db-shm
 *.sqlite3
 
 # Bhumik's old project, reference only. Deleted once everything is ported.

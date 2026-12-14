@@ -15,7 +15,7 @@ from app.agent.llm import LLMUnavailable
 from app.agent.replies import BUSY, CANT_UNDERSTAND, WELCOME, inr
 from app.agent.tools import TOOLS
 from app.models import Trip, TripUpdate
-from app.store import ConversationStore
+from app.store import MemoryStore
 from tests.fakes import FakeLLM, reply, tools
 
 GOA = dict(origin="Delhi", destination="Goa", depart_date="2027-01-20", nights=3, travellers=5)
@@ -24,8 +24,8 @@ FLIGHTS_ONLY = dict(needs=["flights"], origin="Delhi", destination="Dubai", trip
 
 
 @pytest.fixture
-def store():
-    return ConversationStore()
+def store(tmp_path):
+    return MemoryStore(tmp_path / "test.db")
 
 
 @pytest.fixture

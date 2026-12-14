@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     openai_model: str = "gemini-3.5-flash-lite"
     reviewer_model: str | None = None  # second opinion on plans; None = same model as above
 
+    database_path: Path = ROOT / "data" / "mehman.db"  # everything we remember
+
     # WhatsApp Cloud API. Optional, so cli.py works without them.
     whatsapp_token: str | None = None  # access token from Meta's API Setup page
     whatsapp_phone_number_id: str | None = None  # the test number's ID (not the number)

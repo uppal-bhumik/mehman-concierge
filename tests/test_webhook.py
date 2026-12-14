@@ -12,8 +12,10 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from app.agent.replies import BUSY
 from app.config import Settings
 from app.main import app
+from app.store import MemoryStore
 from app.whatsapp import client as wa_client
 from app.whatsapp import webhook
 
@@ -43,13 +45,14 @@ def payload(text="Delhi se Dubai", msg_id="wamid.1", sender="919812345678", msg_
 
 
 @pytest.fixture
-def sent(monkeypatch):
+def sent(monkeypatch, tmp_path):
     """Fake the bot brain and the sender; return the list of (to, body) 'sent'."""
     outbox = []
     monkeypatch.setattr(webhook, "get_settings", make_settings)
     monkeypatch.setattr(webhook, "handle_message", lambda user, text, store: f"echo: {text}")
     monkeypatch.setattr(webhook, "send_text", lambda to, body: outbox.append((to, body)))
-    webhook._seen_ids.clear()
+    memory = MemoryStore(tmp_path / "test.db")
+    monkeypatch.setattr(webhook, "get_store", lambda: memory)
     return outbox
 
 
@@ -103,6 +106,22 @@ def test_send_failure_does_not_crash(sent, monkeypatch):
         raise webhook.WhatsAppError("token expired")
     monkeypatch.setattr(webhook, "send_text", boom)
     assert http.post("/webhook", json=payload()).status_code == 200
+
+
+def test_bug_in_our_code_still_gets_an_apology(sent, monkeypatch):
+    def bug(*args):
+        raise KeyError("oops")
+    monkeypatch.setattr(webhook, "handle_message", bug)
+    assert http.post("/webhook", json=payload()).status_code == 200
+    assert sent == [("919812345678", BUSY)]
+    assert webhook.get_store().unfinished() == []  # not retried forever
+
+
+def test_message_from_before_a_crash_is_answered_after_restart(sent):
+    webhook.get_store().receive("wamid.lost", "919812345678", "Goa jaana hai")  # then we crashed
+    webhook.answer_leftovers()
+    webhook.answer_leftovers()  # a second restart must not answer it twice
+    assert sent == [("919812345678", "echo: Goa jaana hai")]
 
 
 # ---------- signature check ----------

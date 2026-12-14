@@ -5,8 +5,10 @@ the wording, because the wording changes from run to run.
 Run: python -m pytest tests/test_agent_live.py -v
 """
 
+import tempfile
 import time
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -14,7 +16,7 @@ from app.agent.conversation import handle_message
 from app.agent.replies import BUSY
 from app.config import get_settings
 from app.models import Trip
-from app.store import Conversation, ConversationStore
+from app.store import Conversation, MemoryStore
 
 TODAY = date(2026, 12, 7)  # fixed, so "20 Jan" always means 2027-01-20
 GOA = dict(origin="Delhi", destination="Goa", depart_date="2027-01-20", return_date="2027-01-23",
@@ -32,9 +34,13 @@ def _has_api_key() -> bool:
 pytestmark = pytest.mark.skipif(not _has_api_key(), reason="no LLM API key in .env")
 
 
+def new_store() -> MemoryStore:
+    return MemoryStore(Path(tempfile.mkdtemp()) / "test.db")
+
+
 def live_chat(message: str, known: dict | None = None) -> tuple[Conversation, str]:
     time.sleep(4)  # stay under the free tier's requests-per-minute limit
-    store = ConversationStore()
+    store = new_store()
     store.save("u", Conversation(trip=Trip(**(known or {}))))
     reply = handle_message("u", message, store, today=TODAY)
     if reply == BUSY:
@@ -93,7 +99,7 @@ def test_live_two_jobs_in_one_message():
 ])
 def test_live_flight_change_moves_the_cab(message, cab):
     time.sleep(4)
-    store = ConversationStore()
+    store = new_store()
     first = handle_message("u", "Delhi se Goa 20 Jan, 3 nights, 5 log", store, today=TODAY)
     time.sleep(4)
     reply = handle_message("u", message, store, today=TODAY)
@@ -123,3 +129,15 @@ def test_live_question_about_a_resort_does_not_change_the_plan():
     conversation, reply = live_chat("resort kitne ka padega?", GOA)
     assert conversation.stay_id is None
     assert "Coral Cove Resort" in reply
+
+
+def test_live_remembers_lasting_facts_only():
+    time.sleep(4)
+    store = new_store()
+    reply = handle_message("u", "Main Pune mein rehta hoon, pure veg. Is baar Delhi se Goa jaana hai, "
+                           "20 Jan, 3 nights, 2 log", store, today=TODAY)
+    if reply == BUSY:
+        pytest.skip("LLM provider unavailable or rate-limited")
+    facts = store.get_profile("u").facts
+    assert facts["home_city"].value == "Pune" and "veg" in facts["diet"].value.lower()
+    assert store.get("u").trip.origin == "Delhi"  # this trip's start, not their home

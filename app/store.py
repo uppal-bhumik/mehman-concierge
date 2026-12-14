@@ -1,18 +1,49 @@
-"""Remembers each user's conversation so far, keyed by phone number.
+"""Everything we remember, in one SQLite file, so a restart loses nothing.
 
-Every message arrives on its own, so the bot needs memory (state) to connect
-"27 Jan" to the Delhi -> Goa trip from the previous message.
+Every WhatsApp message arrives on its own, so for each one we load the state, work on
+it, and save it back. SQLite is a database in a single file: no server to run.
 
-This version keeps everything in a Python dict: simple and fast, but it is
-forgotten when the program restarts. SQLite will replace it behind the same
-three methods, and nothing else will need to change.
+Four tables:
+- conversations  the trip being planned now (short-term, forgotten after 14 days)
+- users          stable facts about a person (long-term, until they say "forget me")
+- bookings       simulated bookings, which double as past trips
+- messages       which WhatsApp messages we have seen, so a resend isn't answered twice.
+                 The text is kept only until the message is answered.
 """
 
-from pydantic import BaseModel
+import logging
+import sqlite3
+import threading
+from collections import defaultdict
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
+from functools import lru_cache
+from pathlib import Path
+from typing import Iterator, Literal
 
+from pydantic import BaseModel, ValidationError
+
+from app.config import get_settings
 from app.models import Booking, FlightChange, Itinerary, Quote, Trip
 
+log = logging.getLogger(__name__)
+
 MAX_HISTORY = 6  # recent messages kept, so short replies make sense
+CONVERSATION_LASTS = timedelta(days=14)
+MESSAGE_IDS_LAST = timedelta(days=7)  # WhatsApp stops resending long before this
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS conversations (
+    user_id TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS users (
+    user_id TEXT PRIMARY KEY, profile TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS bookings (
+    reference TEXT PRIMARY KEY, user_id TEXT NOT NULL, destination TEXT NOT NULL,
+    start_date TEXT NOT NULL, total_inr INTEGER NOT NULL, booked_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS messages (
+    message_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, text TEXT,
+    received_at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+"""
 
 
 class Conversation(BaseModel):
@@ -38,17 +69,144 @@ class Conversation(BaseModel):
             self.last_shown = shown
 
 
-class ConversationStore:
-    def __init__(self) -> None:
-        self._conversations: dict[str, Conversation] = {}
+# What we may remember about a person between trips. A fixed list, so the model can't
+# quietly collect anything else (DPDP Act: keep only what the service needs).
+FactName = Literal["home_city", "diet", "language", "budget_style", "usual_companions"]
+
+
+class Fact(BaseModel):
+    value: str
+    said: str  # the message it came from, so we can show people why we think it
+    on: date
+
+
+class Profile(BaseModel):
+    facts: dict[FactName, Fact] = {}
+
+
+class MemoryStore:
+    """Loads and saves memory. One short connection per call, so threads never share one."""
+
+    def __init__(self, path: Path | str) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._locks: defaultdict[str, threading.RLock] = defaultdict(threading.RLock)
+        with self._connect() as db:
+            db.execute("PRAGMA journal_mode=WAL")  # reading doesn't block writing
+            db.executescript(SCHEMA)
+
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        """Everything inside one `with` is saved together, or not at all."""
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA secure_delete = ON")  # overwrite deleted data, don't just unlink it
+        try:
+            with db:  # commits at the end, or rolls back on an error
+                yield db
+        finally:
+            db.close()
+
+    def lock(self, user_id: str) -> threading.RLock:
+        """One message at a time per person. Two quick messages would otherwise both load
+        the old trip, and the second save would wipe out the first.
+
+        Works within one server process; several servers would need a lock in the database.
+        """
+        return self._locks[user_id]
+
+    # ---------- the current conversation ----------
 
     def get(self, user_id: str) -> Conversation:
-        """A copy, so a message that fails halfway leaves the saved state untouched."""
-        saved = self._conversations.get(user_id, Conversation())
-        return saved.model_copy(deep=True)
+        with self._connect() as db:
+            row = db.execute("SELECT state, updated_at FROM conversations WHERE user_id = ?",
+                             (user_id,)).fetchone()
+        if row is None or datetime.fromisoformat(row["updated_at"]) < datetime.now() - CONVERSATION_LASTS:
+            return Conversation()
+        try:
+            return Conversation.model_validate_json(row["state"])
+        except ValidationError as e:  # saved by an older version of the app
+            log.warning("Old conversation for %s no longer fits, starting fresh: %s", hide(user_id), e)
+            return Conversation()
 
-    def save(self, user_id: str, conversation: Conversation) -> None:
-        self._conversations[user_id] = conversation
+    def save(self, user_id: str, conversation: Conversation, profile: Profile | None = None) -> None:
+        """Save the chat, anything new about the person, and any booking, in one go."""
+        with self._connect() as db:
+            db.execute("INSERT OR REPLACE INTO conversations VALUES (?, ?, ?)",
+                       (user_id, conversation.model_dump_json(), datetime.now().isoformat()))
+            if profile is not None:
+                db.execute("INSERT OR REPLACE INTO users VALUES (?, ?)",
+                           (user_id, profile.model_dump_json()))
+            booking = conversation.booking
+            if booking:
+                db.execute("INSERT OR IGNORE INTO bookings VALUES (?, ?, ?, ?, ?, ?)",
+                           (booking.reference, user_id, conversation.trip.destination,
+                            conversation.trip.depart_date.isoformat(), booking.total_price_inr,
+                            booking.booked_at.isoformat()))
 
     def reset(self, user_id: str) -> None:
-        self._conversations.pop(user_id, None)
+        """"New trip": forget the plan, keep the person and their past trips."""
+        with self._connect() as db:
+            db.execute("DELETE FROM conversations WHERE user_id = ?", (user_id,))
+
+    # ---------- the person ----------
+
+    def get_profile(self, user_id: str) -> Profile:
+        with self._connect() as db:
+            row = db.execute("SELECT profile FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        return Profile.model_validate_json(row["profile"]) if row else Profile()
+
+    def past_trips(self, user_id: str) -> list[sqlite3.Row]:
+        with self._connect() as db:
+            return db.execute("SELECT * FROM bookings WHERE user_id = ? ORDER BY start_date DESC LIMIT 5",
+                              (user_id,)).fetchall()
+
+    def forget(self, user_id: str) -> None:
+        """"Forget me": delete every row about this person, from every table."""
+        with self._connect() as db:
+            for table in ("conversations", "users", "bookings", "messages"):
+                db.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
+
+    # ---------- incoming messages ----------
+
+    def receive(self, message_id: str, user_id: str, text: str | None) -> bool:
+        """Note a message BEFORE telling WhatsApp we have it. False = we've seen it already."""
+        with self._connect() as db:
+            added = db.execute("INSERT OR IGNORE INTO messages VALUES (?, ?, ?, ?, 0)",
+                               (message_id, user_id, text, datetime.now().isoformat()))
+            return added.rowcount == 1
+
+    def finish(self, message_id: str) -> None:
+        """Answered: drop the text, keep the ID so a resend is still recognised."""
+        with self._connect() as db:
+            db.execute("UPDATE messages SET done = 1, text = NULL WHERE message_id = ?", (message_id,))
+
+    def unfinished(self) -> list[sqlite3.Row]:
+        """Messages we accepted but never answered, because the server died halfway.
+
+        Only from the last day: WhatsApp doesn't let us reply freely after 24 hours.
+        """
+        since = (datetime.now() - timedelta(hours=24)).isoformat()
+        with self._connect() as db:
+            return db.execute("SELECT * FROM messages WHERE done = 0 AND received_at > ? "
+                              "ORDER BY received_at", (since,)).fetchall()
+
+    def clean_up(self) -> None:
+        """Delete what we no longer need. Runs when the server starts."""
+        now = datetime.now()
+        with self._connect() as db:
+            db.execute("DELETE FROM conversations WHERE updated_at < ?",
+                       ((now - CONVERSATION_LASTS).isoformat(),))
+            db.execute("DELETE FROM messages WHERE received_at < ?",
+                       ((now - MESSAGE_IDS_LAST).isoformat(),))
+
+
+@lru_cache
+def get_store() -> MemoryStore:
+    """The app's one store. Created on first use, so importing this file touches no disk."""
+    return MemoryStore(get_settings().database_path)
+
+
+def hide(user_id: str) -> str:
+    """A phone number for the logs: '919812345678' -> '…5678'."""
+    return f"…{user_id[-4:]}"

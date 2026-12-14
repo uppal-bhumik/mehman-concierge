@@ -38,4 +38,4 @@ def send_text(to: str, body: str) -> None:
     if response.status_code != 200:
         # Meta explains the problem in the body (expired token, number not allowed, ...)
         raise WhatsAppError(f"{response.status_code}: {response.text[:500]}")
-    log.info("Sent reply to %s", to)
+    log.info("Sent reply to …%s", to[-4:])

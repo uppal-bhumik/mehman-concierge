@@ -20,6 +20,8 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 - **Books only on a clear YES:** code reads the yes, never a model. Bookings are simulated
 - **Handles delays:** "wapasi ki flight 22:35 ho gayi" moves the airport cab to match, shows old and
   new times, and says if a day out no longer fits
+- **Remembers people, with their say:** home city, food and past trips carry over to the next trip.
+  *my details* shows what is stored and why, *forget me* deletes all of it
 - Reads English and Hinglish, asks only for missing details, and remembers the trip between messages
 - Covers Goa, Jaipur, Manali, Dubai and Bali (plus flights to Bangkok, Singapore and London)
 - Runs in the terminal, with a webhook for the WhatsApp Cloud API
@@ -40,7 +42,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 | Day-by-day ideas | Hand-written list of real sights. Opening hours aren't checked |
 | Flight delays | Told to us by the traveller. No live flight tracking |
 | Booking | **Simulated.** No airline, hotel or payment is contacted |
-| Memory | In memory only, lost on restart |
+| Memory | Real: SQLite file in `data/`. Survives restarts; one server process only |
 
 ## Run it
 
@@ -65,7 +67,7 @@ app/
   main.py            FastAPI app, connects the webhook routes
   config.py          settings from .env
   models.py          Pydantic shapes shared by every part
-  store.py           each user's trip so far
+  store.py           memory in SQLite: chats, people, bookings, seen messages
   agent/             orchestrator (the agent loop), its tools, the three checkpoints, reply templates
   travel/            trip planner, places, plus mock flights, stays, rides and activities
   whatsapp/          receives and sends messages through the WhatsApp Cloud API

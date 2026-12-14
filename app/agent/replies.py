@@ -5,6 +5,7 @@ invent a price or a flight number, a template can't. *bold* is WhatsApp formatti
 """
 
 from app.models import Flight, FlightOption, Trip
+from app.store import Profile
 
 WELCOME = (
     "Hi! I'm your travel assistant ✈️\n"
@@ -18,6 +19,13 @@ CANT_UNDERSTAND = (
     "Sorry, I couldn't process that 🙏 Please try again, or rephrase it like "
     "*Mumbai to Goa 5 Feb, 3 nights, 2 people*"
 )
+
+FORGOTTEN = "Done. I've deleted everything I had about you: your trips, bookings and details."
+
+FACT_LABELS = {
+    "home_city": "Home city", "diet": "Food", "language": "Language",
+    "budget_style": "Budget style", "usual_companions": "Usually travels with",
+}
 
 QUESTIONS = {
     "origin": "Which city are you starting from?",
@@ -74,6 +82,22 @@ def ask_for_missing(trip: Trip, missing: list[str]) -> str:
         lines.append(f"Got it: {summary}")
     lines.append("To plan this I just need:")
     lines += [f"• {QUESTIONS[field]}" for field in missing]
+    return "\n".join(lines)
+
+
+def show_details(profile: Profile, past_trips: list, trip: Trip) -> str:
+    """Everything we hold about this person, and how we know it."""
+    lines = ["🔐 *What I remember about you*"]
+    for name, fact in profile.facts.items():
+        lines.append(f"• {FACT_LABELS[name]}: {fact.value} (you said \"{fact.said}\", {fact.on:%d %b %Y})")
+    for past in past_trips:
+        lines.append(f"• Demo booking {past['reference']}: {past['destination']}, {past['start_date']}")
+    if trip != Trip():
+        lines.append(f"• Trip we're planning: {trip_summary(trip)}")
+    if len(lines) == 1:
+        lines.append("Nothing yet.")
+    lines += ["", "I also keep our last few messages, for up to 14 days.",
+              "Type *forget me* to delete everything."]
     return "\n".join(lines)
 
 

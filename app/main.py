@@ -6,14 +6,28 @@ Then expose it with a tunnel (cloudflared / ngrok) and give Meta its URL:
 """
 
 import logging
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.store import get_store
+from app.whatsapp.webhook import answer_leftovers
 from app.whatsapp.webhook import router as whatsapp_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-app = FastAPI(title="Mehman Concierge")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Runs once when the server starts."""
+    get_store().clean_up()
+    # In the background, so new messages don't wait for old ones
+    threading.Thread(target=answer_leftovers, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Mehman Concierge", lifespan=lifespan)
 app.include_router(whatsapp_router)  # Meta Cloud API:  /webhook
 
 

@@ -12,19 +12,18 @@ import hashlib
 import hmac
 import json
 import logging
-from collections import OrderedDict
 from dataclasses import dataclass
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 
 from app.agent.conversation import handle_message
+from app.agent.replies import BUSY
 from app.config import get_settings
-from app.store import ConversationStore
+from app.store import get_store, hide
 from app.whatsapp.client import WhatsAppError, send_text
 
 log = logging.getLogger(__name__)
 router = APIRouter()
-store = ConversationStore()  # one memory for all WhatsApp users, keyed by phone number
 
 NOT_TEXT_REPLY = "I can only read text messages for now 🙏 Please type your trip details."
 
@@ -61,7 +60,8 @@ async def receive(request: Request, background: BackgroundTasks) -> dict:
     check_signature(raw, request.headers.get("X-Hub-Signature-256"))
 
     for message in parse_messages(json.loads(raw)):
-        if already_seen(message.id):
+        # Saved before we say "200, got it": if we crash now, we can still answer later
+        if not get_store().receive(message.id, message.sender, message.text):
             log.info("Skipping duplicate message %s", message.id)
             continue
         background.add_task(process, message)
@@ -71,15 +71,35 @@ async def receive(request: Request, background: BackgroundTasks) -> dict:
 
 def process(message: IncomingMessage) -> None:
     """Runs after the 200 has been sent: think, then reply."""
-    log.info("From %s: %r", message.sender, message.text)
-    if message.text is None:
-        reply = NOT_TEXT_REPLY
-    else:
-        reply = handle_message(message.sender, message.text, store)
+    log.info("Message from %s", hide(message.sender))  # no text or full number in the logs
     try:
+        if message.text is None:
+            reply = NOT_TEXT_REPLY
+        else:
+            reply = handle_message(message.sender, message.text, get_store())
         send_text(message.sender, reply)
     except WhatsAppError as e:
-        log.error("Could not send reply to %s: %s", message.sender, e)
+        log.error("Could not send reply to %s: %s", hide(message.sender), e)
+    except Exception:
+        log.exception("Failed on a message from %s", hide(message.sender))
+        try_to_apologise(message.sender)
+    finally:
+        # Even after an error: a message that breaks us must not be retried forever
+        get_store().finish(message.id)
+
+
+def try_to_apologise(to: str) -> None:
+    """Our bug, but silence would be worse."""
+    try:
+        send_text(to, BUSY)
+    except WhatsAppError as e:
+        log.error("Could not send the apology either: %s", e)
+
+
+def answer_leftovers() -> None:
+    """After a restart: answer messages we accepted but never replied to."""
+    for row in get_store().unfinished():
+        process(IncomingMessage(id=row["message_id"], sender=row["user_id"], text=row["text"]))
 
 
 def parse_messages(payload: dict) -> list[IncomingMessage]:
@@ -97,7 +117,7 @@ def parse_messages(payload: dict) -> list[IncomingMessage]:
     return found
 
 
-# ---------- safety: signatures and duplicates ----------
+# ---------- safety: signatures ----------
 
 
 def check_signature(raw_body: bytes, header: str | None) -> None:
@@ -113,16 +133,3 @@ def check_signature(raw_body: bytes, header: str | None) -> None:
     # so an attacker can't guess the signature one character at a time.
     if not header or not hmac.compare_digest(header, expected):
         raise HTTPException(status_code=401, detail="Bad signature")
-
-
-_seen_ids: OrderedDict[str, None] = OrderedDict()
-MAX_SEEN = 1000  # remember the last 1000 message IDs, forget older ones
-
-
-def already_seen(message_id: str) -> bool:
-    if message_id in _seen_ids:
-        return True
-    _seen_ids[message_id] = None
-    if len(_seen_ids) > MAX_SEEN:
-        _seen_ids.popitem(last=False)  # drop the oldest
-    return False
