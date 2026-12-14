@@ -30,3 +30,18 @@ def ask_llm(messages: list[dict], tools: list[dict]) -> ChatCompletionMessage:
     except APIError as e:
         raise LLMUnavailable(f"LLM request failed: {e}") from e
     return response.choices[0].message
+
+
+def ask_reviewer(messages: list[dict]) -> str:
+    """The second model. No tools: it can only give an opinion, as JSON text."""
+    settings = get_settings()
+    try:
+        response = get_client().chat.completions.create(
+            model=settings.reviewer_model or settings.openai_model,
+            messages=messages,
+            response_format={"type": "json_object"},
+            temperature=0,
+        )
+    except APIError as e:
+        raise LLMUnavailable(f"reviewer request failed: {e}") from e
+    return response.choices[0].message.content or ""

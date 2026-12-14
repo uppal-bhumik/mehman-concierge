@@ -4,9 +4,12 @@ They test what OUR code does around the model: run tools, catch mistakes, check 
 Run: python -m pytest tests/test_conversation.py -v
 """
 
+import json
+from datetime import datetime, timedelta
+
 import pytest
 
-from app.agent import orchestrator
+from app.agent import llm, orchestrator
 from app.agent.conversation import handle_message
 from app.agent.llm import LLMUnavailable
 from app.agent.replies import BUSY, CANT_UNDERSTAND, WELCOME, inr
@@ -191,6 +194,142 @@ def test_delay_without_a_flight_in_the_plan(store, script):
     llm = script(tools(("report_flight_change", {"flight": "return", "delay_minutes": 60})), reply("Hm"))
     handle_message("u1", "flight late hai", store)
     assert "no return flight in the plan" in llm.seen[1]
+
+
+# ---------- checkpoint 2: does the plan suit these people? ----------
+
+FAMILY = {**GOA, "about_travellers": "2 small kids and grandmother"}
+
+
+@pytest.fixture
+def reviewer(monkeypatch):
+    """reviewer(ok=False, problem=..., better_stay=...) sets the second model's opinion."""
+    def _reviewer(answer=None, **review):
+        calls = []
+
+        def fake(messages):
+            calls.append(json.dumps(messages, ensure_ascii=False))
+            if isinstance(answer, Exception):
+                raise answer
+            return answer or json.dumps(review)
+        monkeypatch.setattr(llm, "ask_reviewer", fake)
+        return calls
+    return _reviewer
+
+
+def test_unsuitable_stay_over_budget_is_the_travellers_choice(store, script, reviewer):
+    """75k only fits the hostel. The better stay costs more, so we must ask, not switch."""
+    reviewer(ok=False, problem="Dorm beds don't suit small kids.", better_stay="Casa Mirasol Homestay")
+    model = script(tools(("update_trip", {**FAMILY, "budget_inr": 75000})), reply("Ready!"),
+                   tools(("choose_stay", {"name": "Casa Mirasol Homestay"})),  # it tries anyway
+                   reply("Hostel kids ke liye theek nahi. Casa Mirasol ₹81,300 ka hoga, chalega?"))
+    answer = handle_message("u1", "...", store)
+    assert "Palm & Tide Hostel" in answer and "chalega?" in answer
+    assert store.get("u1").stay_id is None
+    assert "₹6300 over their budget" in model.seen[2] and "don't switch" in model.seen[3]
+
+
+def test_unsuitable_stay_within_budget_is_switched(store, script, reviewer):
+    reviewer(ok=False, problem="They asked for a quiet place.", better_stay="Casa Mirasol Homestay")
+    after(store, script, {**GOA, "budget_inr": 90000})
+    script(tools(("choose_stay", {"name": "Palm & Tide Hostel"}), ("reply", {"message": "ok"})))
+    handle_message("u1", "hostel", store)
+    script(tools(("update_trip", {"about_travellers": "want quiet"})), reply("Ok"),
+           tools(("choose_stay", {"name": "Casa Mirasol Homestay"})), reply("Quieter one"))
+    assert "Casa Mirasol Homestay" in handle_message("u1", "shaant jagah", store)
+
+
+def test_reviewer_is_skipped_when_it_has_nothing_to_judge(store, script, reviewer):
+    calls = reviewer(ok=True)
+    after(store, script, GOA)  # nobody described
+    assert calls == []
+    script(tools(("update_trip", {"about_travellers": "couple"})), reply("ok"))
+    handle_message("u1", "...", store)
+    script(tools(("show_plan", {})), reply("ok"))
+    handle_message("u1", "plan dikhao", store)  # same people, same stay
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("broken", [LLMUnavailable("429"), "not json"])
+def test_plan_still_goes_out_if_the_reviewer_fails(store, script, reviewer, broken):
+    reviewer(broken)
+    script(tools(("update_trip", FAMILY)), reply("Ready!"))
+    assert "₹81,300 total" in handle_message("u1", "...", store)
+
+
+def test_invented_stay_from_the_reviewer_is_ignored(store, script, reviewer):
+    reviewer(ok=False, problem="Too basic.", better_stay="Taj Goa")
+    model = script(tools(("update_trip", FAMILY)), reply("Ready!"), reply("It's a simple homestay."))
+    handle_message("u1", "...", store)
+    assert "Taj Goa" not in model.seen[2]
+
+
+# ---------- checkpoint 3: only the traveller can book ----------
+
+
+def ready_to_book(store, script):
+    after(store, script, GOA)
+    script(tools(("ask_to_book", {})), reply("Reply YES"))
+    return handle_message("u1", "book karo", store)
+
+
+def test_yes_books_without_asking_any_model(store, script):
+    assert "Final price: ₹81,300" in ready_to_book(store, script)
+    assert store.get("u1").booking is None  # asking is not booking
+    model = script()  # any LLM call would fail: there are no answers left
+    answer = handle_message("u1", " Yes! ", store)
+    assert "booked (demo)" in answer and "nothing is charged" in answer
+    assert store.get("u1").booking.reference.startswith("DEMO-") and model.seen == []
+
+
+def test_vague_agreement_does_not_book(store, script):
+    ready_to_book(store, script)
+    script(reply("Please reply YES to book."))
+    handle_message("u1", "ok nice", store)
+    assert store.get("u1").booking is None and store.get("u1").quote is not None
+
+
+def test_no_cancels_the_quote(store, script):
+    ready_to_book(store, script)
+    assert "nothing is booked" in handle_message("u1", "nahi", store)
+    script(reply("What next?"))
+    handle_message("u1", "yes", store)  # a yes to nothing
+    assert store.get("u1").booking is None
+
+
+def test_changing_the_trip_cancels_the_old_price(store, script):
+    ready_to_book(store, script)
+    script(tools(("update_trip", {"travellers": 4})), reply("Updated"))
+    handle_message("u1", "4 log", store)
+    script(reply("Say book karo first"))
+    handle_message("u1", "yes", store)
+    assert store.get("u1").booking is None
+
+
+def test_old_price_must_be_confirmed_again(store, script):
+    ready_to_book(store, script)
+    conversation = store.get("u1")
+    conversation.quote.expires_at = datetime.now() - timedelta(minutes=1)
+    store.save("u1", conversation)
+    assert "check it once more" in handle_message("u1", "yes", store)
+    assert store.get("u1").booking is None
+    assert "booked (demo)" in handle_message("u1", "yes", store)
+
+
+def test_booked_trip_is_protected_but_the_cab_still_moves(store, script):
+    ready_to_book(store, script)
+    handle_message("u1", "yes", store)
+    script(tools(("update_trip", {"nights": 5})), reply("It's already booked."))
+    handle_message("u1", "5 nights", store)
+    assert store.get("u1").trip.nights == 3
+    script(tools(("report_flight_change", {"flight": "return", "new_departure": "22:35"})), reply("Ok"))
+    assert "Cab at *23 Jan 19:45*" in handle_message("u1", "flight late", store)
+
+
+def test_nothing_to_book_without_a_plan(store, script):
+    model = script(tools(("ask_to_book", {})), reply("Where to?"))
+    handle_message("u1", "book karo", store)
+    assert "no complete plan" in model.seen[1]
 
 
 # ---------- the model makes mistakes ----------

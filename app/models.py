@@ -61,6 +61,9 @@ class Trip(BaseModel):
         default=None, gt=0, description="Total budget for all travellers, in INR."
     )
     budget_per_person_inr: int | None = Field(default=None, gt=0)  # "18k each"
+    # Who is going, in a few words: "2 kids and a 70-year-old, pure veg". Free text on purpose:
+    # only the reviewer reads it. No price or date ever depends on it.
+    about_travellers: str | None = Field(default=None, max_length=300)
 
     @field_validator("needs")
     @classmethod
@@ -130,7 +133,7 @@ class TripUpdate(Trip):
 
     clear: list[
         Literal["needs", "origin", "destination", "trip_type", "depart_date",
-                "return_date", "nights", "travellers", "budget_inr"]
+                "return_date", "nights", "travellers", "budget_inr", "about_travellers"]
     ] = []
 
 
@@ -291,6 +294,24 @@ class Itinerary(BaseModel):
         if self.trip.budget_inr is None:
             return 0
         return max(0, self.total_price_inr - self.trip.budget_inr)
+
+
+# ---------- booking (simulated) ----------
+
+
+class Quote(BaseModel):
+    """A final price waiting for the traveller's yes."""
+
+    plan: Itinerary  # exactly what they are saying yes to
+    expires_at: datetime  # prices don't stay true for long
+
+
+class Booking(BaseModel):
+    """A pretend booking: nothing is bought and nobody is paid."""
+
+    reference: str  # always starts with DEMO-
+    booked_at: datetime
+    total_price_inr: int
 
 
 # ---------- people and groups (used by group planning, step 5) ----------

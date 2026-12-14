@@ -8,6 +8,7 @@ import logging
 from datetime import date
 
 from app.agent import replies
+from app.agent.approval import answer_quote
 from app.agent.llm import LLMUnavailable
 from app.agent.orchestrator import run_agent
 from app.store import ConversationStore
@@ -31,6 +32,13 @@ def handle_message(
         return replies.WELCOME
 
     conversation = store.get(user_id)
+
+    answer = answer_quote(conversation, text)  # a yes to a price is never left to the model
+    if answer:
+        conversation.remember(text, "", "the booking" if conversation.booking else "the final price")
+        store.save(user_id, conversation)
+        return answer
+
     try:
         reply = run_agent(conversation, text, today)
     except LLMUnavailable as e:

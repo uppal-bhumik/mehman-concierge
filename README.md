@@ -15,6 +15,9 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 - Times the pickup to the landing, and the drop-off to the flight home
 - **An agent, not one LLM call:** a model decides which tools to use, so one message can change the
   dates *and* swap the hotel. Code checks every plan and every number before anything is sent
+- **Checks that a plan suits the people:** a second model reviews it, so grandparents don't end up in a
+  party hostel. If the better stay breaks the budget, the traveller decides
+- **Books only on a clear YES:** code reads the yes, never a model. Bookings are simulated
 - **Handles delays:** "wapasi ki flight 22:35 ho gayi" moves the airport cab to match, shows old and
   new times, and says if a day out no longer fits
 - Reads English and Hinglish, asks only for missing details, and remembers the trip between messages
@@ -23,8 +26,6 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 
 ## Planned
 
-- **Booking:** confirm the plan before anything is booked (simulated)
-- **Good-sense check:** a second model reviews whether a plan suits the travellers
 - **Screenshot or PDF to trip:** send a ticket, get transfers, hotel check-in and an itinerary
 - **Group planning:** collect everyone's dates and budgets, spot conflicts, split the cost
 - **Regional languages and voice notes:** reply in the traveller's own language and script
@@ -38,7 +39,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 | Stays and airport rides | **Mock data**, invented hotels and prices |
 | Day-by-day ideas | Hand-written list of real sights. Opening hours aren't checked |
 | Flight delays | Told to us by the traveller. No live flight tracking |
-| Booking and payment | Not built |
+| Booking | **Simulated.** No airline, hotel or payment is contacted |
 | Memory | In memory only, lost on restart |
 
 ## Run it
@@ -65,7 +66,7 @@ app/
   config.py          settings from .env
   models.py          Pydantic shapes shared by every part
   store.py           each user's trip so far
-  agent/             orchestrator (the agent loop), its tools, the facts checks, reply templates
+  agent/             orchestrator (the agent loop), its tools, the three checkpoints, reply templates
   travel/            trip planner, places, plus mock flights, stays, rides and activities
   whatsapp/          receives and sends messages through the WhatsApp Cloud API
 tests/

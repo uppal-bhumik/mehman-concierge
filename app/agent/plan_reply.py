@@ -7,12 +7,14 @@ writes a price, a time or a hotel name.
 from datetime import datetime, time, timedelta
 
 from app.agent.replies import flight_line, inr, trip_summary
-from app.models import Itinerary, Ride, StayOption, Trip
+from app.models import Booking, Itinerary, Ride, StayOption, Trip
 
 FOOTER = (
-    "Want changes? Just say, e.g. *budget 90k*, *4 nights* or *flight nahi chahiye*. "
-    "Type *new trip* to start over."
+    "Happy with it? Say *book karo*. Want changes? Just say, e.g. *budget 90k*, *4 nights* or "
+    "*flight nahi chahiye*. Type *new trip* to start over."
 )
+
+DEMO_NOTE = "🧪 Demo: no real tickets or rooms are booked, and nothing is charged."
 
 GAP_NAMES = {
     "flights": "flights on this route",
@@ -22,7 +24,9 @@ GAP_NAMES = {
 }
 
 
-def show_plan(plan: Itinerary) -> str:
+def show_plan(
+    plan: Itinerary, booking: Booking | None = None, stay_was_picked: bool = False
+) -> str:
     """Total first, because that's the question people ask first. Then the details."""
     trip = plan.trip
     lines = [f"🧳 *Your {trip.destination} plan*", trip_summary(trip), ""]
@@ -30,7 +34,9 @@ def show_plan(plan: Itinerary) -> str:
         each = f" · {inr(plan.per_person_inr)} each" if trip.travellers > 1 else ""
         lines.append(f"*{inr(plan.total_price_inr)} total*{each}")
     if plan.over_budget_inr:
-        lines.append(f"⚠️ {inr(plan.over_budget_inr)} over your budget. This is the lowest I could find.")
+        why = "with this stay" if stay_was_picked else "This is the lowest I could find"
+        joiner = " " if stay_was_picked else ". "
+        lines.append(f"⚠️ {inr(plan.over_budget_inr)} over your budget{joiner}{why}.")
 
     if plan.flights:
         lines += ["", f"✈️ *Flights* · {inr(plan.flights.total_price_inr)}"]
@@ -50,8 +56,39 @@ def show_plan(plan: Itinerary) -> str:
     if plan.unavailable:
         gaps = " or ".join(GAP_NAMES[need] for need in plan.unavailable)
         lines += ["", f"ℹ️ I don't have {gaps} yet, so that's not in the total."]
-    lines += ["", FOOTER]
+    if booking:
+        lines += ["", f"✅ Demo booking *{booking.reference}*", DEMO_NOTE]
+    else:
+        lines += ["", FOOTER]
     return "\n".join(lines)
+
+
+def show_quote(plan: Itinerary) -> str:
+    """Checkpoint 3: exactly what they'd be agreeing to, and how to say yes or no."""
+    lines = [f"🧾 *Final price: {inr(plan.total_price_inr)}*", trip_summary(plan.trip), ""]
+    if plan.flights:
+        numbers = [f.flight_number for f in (plan.flights.outbound, plan.flights.inbound) if f]
+        lines.append(f"✈️ Flights {' and '.join(numbers)}: {inr(plan.flights.total_price_inr)}")
+    if plan.stay:
+        lines.append(f"🏨 {plan.stay.stay.name}, {count(plan.stay.nights, 'night')}: "
+                     f"{inr(plan.stay.total_price_inr)}")
+    if plan.rides:
+        cost = sum(ride.option.total_price_inr for ride in plan.rides)
+        lines.append(f"🚕 {count(len(plan.rides), 'airport ride')}: {inr(cost)}")
+    lines += ["", "Reply *YES* to book, or *NO* to keep changing it.", DEMO_NOTE]
+    return "\n".join(lines)
+
+
+def show_booking(plan: Itinerary, booking: Booking) -> str:
+    return "\n".join([
+        f"✅ *Your {plan.trip.destination} trip is booked (demo)*",
+        f"Reference *{booking.reference}* · {inr(booking.total_price_inr)}",
+        trip_summary(plan.trip),
+        "",
+        "If a flight time changes, tell me and I'll move your airport ride. "
+        "Say *plan dikhao* any time.",
+        DEMO_NOTE,
+    ])
 
 
 def show_flight_change(before: Itinerary, after: Itinerary, which: str) -> str:

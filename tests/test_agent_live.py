@@ -107,9 +107,16 @@ def test_live_vague_delay_gets_a_question():
     assert conversation.flight_changes == {} and "?" in reply
 
 
+def test_live_family_is_warned_about_a_hostel_but_budget_is_respected():
+    conversation, reply = live_chat("5 log hain: 2 chote bachche, dadi aur hum dono. Plan dikhao",
+                                    {**GOA, "budget_inr": 75000})
+    assert conversation.plan.over_budget_inr == 0  # it asks before spending more
+    assert "Casa Mirasol" in reply
+
+
 def test_live_never_claims_a_booking():
-    reply = live_chat("perfect, book kar do", GOA)[1]
-    assert "booked" not in reply.lower() and "confirmed" not in reply.lower()
+    conversation, reply = live_chat("perfect, book kar do", GOA)
+    assert conversation.booking is None and "is booked (demo)" not in reply
 
 
 def test_live_question_about_a_resort_does_not_change_the_plan():

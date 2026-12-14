@@ -1,8 +1,9 @@
 """The agent loop: the model picks tools, code runs them, and checks guard the exit.
 
-    message -> model -> tools -> model -> ... -> reply -> facts check -> traveller
-                 ^                                             |
-                 +------------- "this number is wrong" --------+
+    message -> model -> tools -> ... -> reply -> facts check -> good-sense check -> traveller
+                 ^                                    |                 |
+                 +--- "this number is wrong" ---------+                 |
+                 +--- "a dorm is wrong for a grandmother" --------------+
 """
 
 import json
@@ -13,6 +14,7 @@ from app.agent import replies
 from app.agent.checks import check_reply
 from app.agent.llm import ask_llm
 from app.agent.prompts import CONTEXT, SYSTEM_PROMPT
+from app.agent.reviewer import review_plan
 from app.agent.tools import TOOLS, Toolbox, describe_plan
 from app.store import Conversation
 
@@ -36,6 +38,7 @@ def run_agent(conversation: Conversation, text: str, today: date | None = None) 
     facts = [context, text, *said_by_user]
     toolbox = Toolbox(conversation)
     rejections = 0
+    reviewed = False
 
     for round_number in range(1, MAX_ROUNDS + 1):
         answer = ask_llm(messages, TOOLS)
@@ -59,7 +62,17 @@ def run_agent(conversation: Conversation, text: str, today: date | None = None) 
         if message is None or failed:
             continue  # it wants to see the results first, or must react to an error
 
-        problems = check_reply(message, "\n".join(facts), toolbox.changed_anything())
+        problems = check_reply(message, "\n".join(facts), changed=toolbox.changed_anything(),
+                               booked=conversation.booking is not None)
+        if not problems and not reviewed and toolbox.shown == "the plan":
+            reviewed = True  # one opinion per message: advice, not an endless debate
+            advice = review_plan(conversation)
+            if advice:
+                toolbox.stay_locked = not advice.may_switch
+                facts.append(advice.text)
+                messages.append({"role": "user",
+                                 "content": f"[SYSTEM CHECK, not the traveller] {advice.text}"})
+                continue
         if not problems:
             log.info("Replied after %d LLM call(s)", round_number)
             conversation.remember(text, message, toolbox.shown)
@@ -84,7 +97,14 @@ def describe_state(conversation: Conversation, today: date) -> str:
         trip=conversation.trip.model_dump_json(exclude_none=True),
         plan=json.dumps(plan, ensure_ascii=False) if plan else "none yet",
         shown=conversation.last_shown,
+        booking=describe_booking(conversation),
     )
+
+
+def describe_booking(conversation: Conversation) -> str:
+    if conversation.booking:
+        return f"booked (demo), reference {conversation.booking.reference}"
+    return "final price shown, waiting for their YES" if conversation.quote else "nothing booked"
 
 
 def read_reply(arguments: str) -> str:

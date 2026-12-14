@@ -88,7 +88,7 @@ TIME = re.compile(r"\b\d{1,2}:\d{2}")
 NUMBER = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(k\b|lakhs?\b|हज़ार|हजार|लाख)?", re.IGNORECASE)
 MULTIPLIER = {"k": 1_000, "हज़ार": 1_000, "हजार": 1_000, "lakh": 100_000, "lakhs": 100_000, "लाख": 100_000}
 
-# There is no booking tool yet, so any claim like this is false.
+# The model can't book: only the traveller's yes does. So this is false unless a booking exists.
 BOOKING_CLAIM = re.compile(r"\b(booked|confirmed|reserved|book (kar|ho) (di|ga)\w*)\b", re.IGNORECASE)
 
 
@@ -102,13 +102,16 @@ CHANGE_CLAIM = re.compile(
 MAX_MESSAGE = 400  # longer means it is rewriting the plan card, which we already send
 
 
-def check_reply(message: str, facts: str, changed: bool = True) -> list[str]:
+def check_reply(
+    message: str, facts: str, changed: bool = True, booked: bool = False
+) -> list[str]:
     """Every number the model wrote must appear in `facts`: the chat, the trip or a tool result.
 
     Numbers below 10 are skipped ("2 options"). It can't catch an invented hotel
     NAME, which is why names belong in the card, not in the model's message.
 
-    `changed` says whether our data really changed while handling this message.
+    `changed` says whether our data really changed while handling this message, and `booked`
+    whether the traveller has really approved a booking.
     """
     problems = []
     known_times, known_numbers = find_times(facts), find_numbers(facts)
@@ -117,7 +120,7 @@ def check_reply(message: str, facts: str, changed: bool = True) -> list[str]:
     for n in sorted(find_numbers(message) - known_numbers):
         if n >= 10:
             problems.append(f"the number {n:g} didn't come from any tool")
-    if BOOKING_CLAIM.search(message):
+    if not booked and BOOKING_CLAIM.search(message):
         problems.append("nothing has been booked, so don't say it has")
     if not changed and CHANGE_CLAIM.search(message):
         problems.append("no tool changed anything, so don't say you did. If no tool can do what "

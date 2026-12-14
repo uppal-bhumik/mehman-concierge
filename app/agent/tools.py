@@ -14,6 +14,7 @@ from datetime import time
 from pydantic import ValidationError
 
 from app.agent import plan_reply, replies
+from app.agent.approval import make_quote
 from app.agent.checks import check_plan
 from app.agent.merge import merge_trips
 from app.models import Itinerary, StayOption, Trip, TripUpdate
@@ -40,7 +41,7 @@ def _tool(name: str, description: str, properties: dict, required: list[str] = [
 
 STAY_TAGS = sorted({tag for stay in load_stays() for tag in stay.tags})
 TRIP_FIELDS = ["needs", "origin", "destination", "trip_type", "depart_date", "return_date",
-               "nights", "travellers", "budget_inr"]
+               "nights", "travellers", "budget_inr", "about_travellers"]
 
 TOOLS = [
     _tool("update_trip",
@@ -58,6 +59,9 @@ TOOLS = [
               "travellers": {"type": "integer"},
               "budget_inr": {"type": "integer", "description": "TOTAL for everyone, in rupees"},
               "budget_per_person_inr": {"type": "integer", "description": "If they said it per person"},
+              "about_travellers": {"type": "string", "description": "Who is going and what matters to "
+                                   "them, e.g. 'couple on honeymoon', '2 kids and grandmother, pure "
+                                   "veg'. Include what we already knew"},
               "clear": {"type": "array", "description": "Details they took back",
                         "items": {"type": "string", "enum": TRIP_FIELDS}},
           }),
@@ -84,6 +88,9 @@ TOOLS = [
               "delay_minutes": {"type": "integer", "description": "If they said how late instead of a "
                                 "time. Total delay from the original time; 0 = back on time"},
           }, ["flight"]),
+    _tool("ask_to_book",
+          "They want to book. Shows the final price and asks for their YES. This does NOT book: "
+          "only their own YES does, and the system handles that.", {}),
     _tool("show_plan", "Show the current plan again, unchanged.", {}),
     _tool("reply",
           "Finish. Send this short message, with the latest plan or list added below it by the system.",
@@ -96,6 +103,7 @@ class Toolbox:
 
     def __init__(self, conversation: Conversation) -> None:
         self.conversation = conversation
+        self.stay_locked = False  # set when a swap would break the budget: the traveller decides
         self._start = self._state()
         self.card: str | None = None  # what the traveller will see under the reply
         self.shown: str | None = None  # the same in a few words, for the next message
@@ -104,7 +112,8 @@ class Toolbox:
         """Run one tool. Mistakes come back as {"error": ...} so the model can fix them."""
         tool = {"update_trip": self.update_trip, "search_stays": self.search_stays,
                 "choose_stay": self.choose_stay, "show_plan": self.plan,
-                "report_flight_change": self.report_flight_change}.get(name)
+                "report_flight_change": self.report_flight_change,
+                "ask_to_book": self.ask_to_book}.get(name)
         if tool is None:
             return {"error": f"there is no tool called {name}"}
         try:
@@ -129,6 +138,7 @@ class Toolbox:
     # ---------- the tools ----------
 
     def update_trip(self, **changes) -> dict:
+        self._refuse_if_booked()
         before = self.conversation.trip
         trip = merge_trips(before, TripUpdate.model_validate(changes))
         if (trip.destination, trip.budget_inr) != (before.destination, before.budget_inr):
@@ -151,6 +161,9 @@ class Toolbox:
         return {"stays": [describe_stay(o) | {"tags": o.stay.tags} for o in options]}
 
     def choose_stay(self, name: str) -> dict:
+        self._refuse_if_booked()
+        if self.stay_locked:
+            raise ToolError("don't switch: it would go over their budget. Tell them and let them choose")
         here = [s for s in load_stays() if s.place == self.conversation.trip.destination]
         match = next((s for s in here if s.name.casefold() == name.strip().casefold()), None)
         if match is None:
@@ -196,9 +209,25 @@ class Toolbox:
         self._show(plan_reply.show_flight_change(before, after, flight), "the flight change")
         return result
 
+    def ask_to_book(self) -> dict:
+        self._refuse_if_booked()
+        plan = self.conversation.plan
+        if plan is None:
+            raise ToolError("there is no complete plan to book yet. They need to pick a stay, or "
+                            "give the missing details")
+        self.conversation.quote = make_quote(plan)
+        self._show(plan_reply.show_quote(plan), "the final price, waiting for YES")
+        return {"asked_for_yes_at_total_inr": plan.total_price_inr}
+
+    def _refuse_if_booked(self) -> None:
+        if self.conversation.booking:
+            raise ToolError("this trip is already booked (demo), and a booked trip can't be changed "
+                            "here yet. To plan another one they can type: new trip")
+
     def plan(self) -> dict:
         """Work out what to show for the trip as it stands now."""
         trip = self.conversation.trip
+        quote, self.conversation.quote = self.conversation.quote, None
         self.conversation.plan = None  # the old plan may no longer match the trip
 
         if trip.destination and not find_place(trip.destination):
@@ -228,7 +257,10 @@ class Toolbox:
             raise ToolError("this plan failed its checks: " + "; ".join(problems))
 
         self.conversation.plan = plan
-        self._show(plan_reply.show_plan(plan), "the plan")
+        if quote and quote.plan == plan:
+            self.conversation.quote = quote  # nothing changed, so their yes still counts
+        self._show(plan_reply.show_plan(
+            plan, self.conversation.booking, stay_was_picked=self.conversation.stay_id is not None), "the plan")
         return describe_plan(plan)
 
     def _offer_flights(self, trip: Trip) -> dict:
