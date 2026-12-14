@@ -59,6 +59,21 @@
     ],
     "show_plan": [
       "show plan"
+    ],
+    "group": [
+      "group trip",
+      "new group",
+      "start a group"
+    ],
+    "plan_group": [
+      "group plan",
+      "make plan",
+      "show options"
+    ],
+    "leave_group": [
+      "leave group",
+      "leave the group",
+      "exit group"
     ]
   },
   "phrases": {
@@ -194,7 +209,43 @@
     "visa_on_arrival": "🛂 {country}: with an Indian passport you can get a {days}-day visa on arrival.",
     "visa_free": "🛂 {country}: with an Indian passport you need no visa for up to {days} days.",
     "visa_check": "For information only, checked on {on}. Please confirm at {link}",
-    "kept_upload": "From a file you sent: {what}"
+    "kept_upload": "From a file you sent: {what}",
+    "group_created": "👥 *Your group trip is ready*\nForward the line below to everyone who is coming. Each person sends it to me, then tells me their dates and budget in their own language.",
+    "group_privacy": "🔒 The others can see your name, city and dates, but never your budget.",
+    "group_joined": "✅ You've joined the trip started by *{name}*!",
+    "group_tell_me": "Tell me, all in one message if you like:\n• days you can't come\n• the city you start from\n• your budget\n• what you'd love, e.g. beach, quiet, pure veg",
+    "group_unknown": "I can't find a group with the code *{code}*. Please check it with your friend.",
+    "group_full": "This group is full: I can plan for up to {n} people.",
+    "group_who": "*Who's coming*",
+    "group_no_details": "⏳ no answer yet",
+    "group_any_date": "any date is fine",
+    "group_free_from": "free from {day}",
+    "group_free_until": "free until {day}",
+    "group_cant_come": "can't come {days}",
+    "group_wait_organiser": "*{name}* still has to choose the place and dates. I'll need that before I can plan.",
+    "group_hint": "Has everyone answered? Say *{plan_group}* and I'll find dates and stays that suit you all.",
+    "group_need_more": "Nobody else has joined yet. Forward them the JOIN line with the code.",
+    "group_no_dates": "I couldn't find any dates that work. {name} can try other dates.",
+    "vote_title": "🗳️ *Vote for your favourite*",
+    "your_share": "Your share: *{amount}*",
+    "vote_clash": "🙁 {name} can't come on {days}",
+    "vote_over_you": "⚠️ {amount} over your budget",
+    "vote_over_others": "⚠️ Over budget for {n} of the others",
+    "vote_footer": "Reply with a number, e.g. *1*. You can change your vote until everyone has voted.",
+    "vote_saved": "👍 Your vote: option {n}. {voted} of {all} have voted.",
+    "group_decided": "🎉 *The group has decided!*",
+    "your_flights": "✈️ *Your flights*",
+    "group_split": "💸 *Who pays what*",
+    "group_decided_footer": "🧪 This is a plan only: group trips can't be booked here yet. If your dates change, just tell me.",
+    "group_updated": "🔄 *{name}* changed something, so the plan has to change too.",
+    "group_all_answered": "✅ Everyone has answered. Say *{plan_group}* to see the options.",
+    "group_someone_joined": "👋 *{name}* has joined your trip. {n} people so far.",
+    "group_someone_left": "*{name}* has left the group.",
+    "group_left": "You've left the group, and I've deleted your details from it.",
+    "group_no_files": "I can't use tickets or photos in a group trip yet 🙏 Please type it instead.",
+    "member_n": "Traveller {n}",
+    "fact_name": "Name",
+    "kept_group": "Group trip {code}: your name, city, dates, budget and wishes"
   },
   "travel": {}
 }

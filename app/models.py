@@ -347,28 +347,80 @@ class Booking(BaseModel):
     total_price_inr: int
 
 
-# ---------- people and groups (used by group planning, step 5) ----------
+# ---------- groups ----------
 
 
-class Traveller(BaseModel):
-    """One person. Everything but the name may be unknown."""
+class Member(BaseModel):
+    """One person in a group, with what they told us in their own private chat."""
 
-    name: str = Field(min_length=1)
-    diet: Literal["veg", "non-veg", "jain"] | None = None
-    language: str | None = None  # "Gujarati"
+    name: str | None = None
+    city: PlaceName | None = None  # None = the same city as the organiser
+    people: int = Field(default=1, ge=1, le=8)  # "me and my wife" = 2
+    cant_come: list[date] = []  # "20 ko nahi aa sakta"
+    free_from: date | None = None
+    free_until: date | None = None
+    budget_inr: int | None = Field(default=None, gt=0)  # for them and their people. Never shown to others
+    likes: list[str] = []  # stay tags: "beach", "pure veg"
+    private_room: bool = False  # a child, a grandparent, or they asked: no shared dorms
+    answered: bool = False  # have they told us anything yet?
+
+    @model_validator(mode="after")
+    def check_window(self) -> "Member":
+        if self.free_from and self.free_until and self.free_until < self.free_from:
+            raise ValueError("free_until cannot be before free_from")
+        return self
+
+    def clashes(self, start: date, end: date) -> list[date]:
+        """The days of this trip they can't make."""
+        days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
+        return [day for day in days if day in self.cant_come
+                or (self.free_from and day < self.free_from)
+                or (self.free_until and day > self.free_until)]
 
 
-class GroupMember(Traveller):
-    """A traveller's constraints for one group trip."""
+class Part(BaseModel):
+    """Everyone who flies in from the same city: their flights and their cab."""
 
-    unavailable_dates: list[date] = []  # "Rahul can't do the 20th"
-    budget_inr: int | None = Field(default=None, gt=0)  # this person's share, not the group's
-    preferences: list[str] = []
+    city: str
+    members: list[str]  # user ids
+    plan: Itinerary
+
+
+class GroupPlan(BaseModel):
+    """One option to vote on."""
+
+    start: date
+    end: date
+    parts: list[Part]
+    stay: Itinerary  # the shared stay and the days, for everyone
+    shares: dict[str, int]  # user id -> what they pay, for themselves and the people they bring
+
+    @computed_field
+    @property
+    def total_price_inr(self) -> int:
+        return self.stay.total_price_inr + sum(part.plan.total_price_inr for part in self.parts)
 
 
 class Group(BaseModel):
-    """Friends or family planning one trip together."""
+    """Friends or family planning one trip, each from their own chat."""
 
-    code: str = Field(pattern=r"^[A-Z0-9]{4,10}$")  # what members send: JOIN GOA24
-    trip: Trip = Trip()
-    members: list[GroupMember] = []
+    code: str = Field(pattern=r"^[A-Z0-9]{4,10}$")  # what members send: JOIN GOA7K2M
+    organiser: str  # user id
+    destination: PlaceName | None = None
+    start: date | None = None  # what the organiser had in mind; the plan may move it
+    nights: int | None = Field(default=None, ge=1, le=30)
+    members: dict[str, Member] = {}  # user id -> member, in the order they joined
+    options: list[GroupPlan] = []  # the open vote
+    votes: dict[str, int] = {}  # user id -> option number, from 1
+    chosen: int | None = None  # the option that won
+
+    def city_of(self, user_id: str) -> str | None:
+        return self.members[user_id].city or self.members[self.organiser].city
+
+    def headcount(self) -> int:
+        return sum(m.people for m in self.members.values())
+
+    def missing_fields(self) -> list[str]:
+        needed = (("origin", self.members[self.organiser].city), ("destination", self.destination),
+                  ("depart_date", self.start), ("return_date", self.nights))
+        return [name for name, value in needed if value is None]

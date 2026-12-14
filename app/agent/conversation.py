@@ -11,16 +11,17 @@ import hashlib
 import logging
 from datetime import date
 
-from app.agent import replies
+from app.agent import group, group_reply, replies
 from app.agent.approval import answer_quote
+from app.agent.group_tools import GroupToolbox
 from app.agent.llm import LLMUnavailable
 from app.agent.orchestrator import run_agent
 from app.language import (
     choose_language_text, is_command, named_language, phrases, read_choice, tidy,
 )
-from app.store import MemoryStore, hide
+from app.store import Conversation, MemoryStore, hide
 from app.uploads.files import UploadProblem
-from app.uploads.reader import Reading, read_upload
+from app.uploads.reader import Reading, clean, read_upload
 
 log = logging.getLogger(__name__)
 
@@ -37,13 +38,19 @@ def handle_message(
     store: MemoryStore,
     today: date | None = None,
     upload: bytes | None = None,
+    name: str | None = None,
 ) -> str:
     """Read one message and return the bot's reply.
 
     `upload` is a photo or PDF, and then `text` is its caption. No text and no upload means
-    something we can't read, such as a voice note or a sticker.
+    something we can't read, such as a voice note or a sticker. `name` is what they call
+    themselves on WhatsApp, so friends in a group can see who is who.
     """
     with store.lock(user_id):
+        profile = store.get_profile(user_id)
+        if clean(name) not in (None, profile.name):
+            profile.name = clean(name)
+            store.save(user_id, store.get(user_id), profile)
         reading = None
         if upload:
             try:
@@ -78,10 +85,26 @@ def _handle(
     profile = store.get_profile(user_id)
     say = phrases(profile.language)
     if is_command("forget", text):  # must work for everyone, language or not
+        for g in store.groups_of(user_id):
+            group.leave(store, user_id, g.code, today or date.today())
         store.forget(user_id)
         return say("forgotten")
     if profile.language is None:
         return _first_language(user_id, text, store, today, reading)
+
+    conversation = store.get(user_id)
+    joining = group.read_join(text)
+    if joining:
+        code, details = joining  # "JOIN GOA7K2M, 20 ko nahi aa sakta"
+        reply = group.join(store, user_id, conversation, profile, code, today or date.today())
+        store.save(user_id, conversation)
+        in_group = group.current_group(store, user_id, conversation)
+        return f"{reply}\n\n{_ask_agent(user_id, details, store, today)}" if details and in_group else reply
+    if conversation.group_code and not group.current_group(store, user_id, conversation):
+        conversation.group_code = None  # everyone left, or it is long over
+        store.save(user_id, conversation)
+    if reading and conversation.group_code:
+        return say("group_no_files")
     if reading:  # its caption is about the file, so it is never read as a command
         return _ask_agent(user_id, text, store, today, reading)
     if not text:
@@ -90,10 +113,9 @@ def _handle(
         store.reset(user_id)
         return say("welcome")
 
-    conversation = store.get(user_id)
     if is_command("show_data", text):
         return replies.show_details(say, profile, store.past_trips(user_id), conversation.trip,
-                                    list(store.readings(user_id).values()))
+                                    list(store.readings(user_id).values()), store.groups_of(user_id))
 
     # "language" shows the menu again, so right after that a bare "4" means Gujarati
     if is_command("language", text):
@@ -107,6 +129,14 @@ def _handle(
         store.save(user_id, conversation, profile)
         return phrases(choice)("language_set")
 
+    if conversation.group_code:
+        answer = _group_command(user_id, text, store, conversation, today or date.today())
+        return answer or _ask_agent(user_id, text, store, today)
+    if is_command("group", text):
+        g = group.start(store, user_id, conversation, profile)
+        store.save(user_id, conversation)
+        return group_reply.show_created(say, g, user_id)
+
     answer = answer_quote(say, conversation, text)  # a yes to a price is never left to the model
     if answer:
         conversation.remember(text, "", "the booking" if conversation.booking else "the final price")
@@ -119,6 +149,24 @@ def _handle(
     return _ask_agent(user_id, text, store, today)
 
 
+def _group_command(user_id: str, text: str, store: MemoryStore, conversation: Conversation,
+                   today: date) -> str | None:
+    """A vote, leaving, or asking for the options: clear words that code reads itself.
+    None = ask the agent."""
+    g = group.current_group(store, user_id, conversation)
+    if is_command("leave_group", text):
+        group.leave(store, user_id, g.code, today)
+        conversation.group_code = None
+        store.save(user_id, conversation)
+        return phrases(store.get_profile(user_id).language)("group_left")
+    if is_command("plan_group", text):  # works even when the model is down
+        toolbox = GroupToolbox(conversation, store.get_profile(user_id), text, today, store, user_id)
+        toolbox.run("suggest_options", "{}")
+        return toolbox.card
+    number = group.read_vote(g, text)
+    return group.vote(store, user_id, g.code, number) if number else None
+
+
 def _ask_agent(
     user_id: str, text: str, store: MemoryStore, today: date | None, reading: Reading | None = None
 ) -> str:
@@ -126,10 +174,12 @@ def _ask_agent(
     conversation.guess = None  # only the very next "yes" can mean the photo
     conversation.choosing_language = False
     try:
-        reply = run_agent(conversation, text, today, profile, store.past_trips(user_id), reading)
+        reply = run_agent(conversation, text, today, profile, store.past_trips(user_id), reading,
+                          store, user_id)
     except LLMUnavailable as e:
         log.error("%s: %s", hide(user_id), e)  # our problem: don't tell them to rephrase
-        return phrases(profile.language)("busy")  # nothing saved, so the trip is as it was
+        return phrases(profile.language)("busy")  # their own trip is as it was. What a
+        # tool already wrote to a group stays, and saying it again does no harm
 
     store.save(user_id, conversation, profile)
     return reply

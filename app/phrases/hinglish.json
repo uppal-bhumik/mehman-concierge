@@ -57,6 +57,21 @@
     ],
     "show_plan": [
       "plan dikhao"
+    ],
+    "group": [
+      "group trip banao",
+      "naya group",
+      "group banao"
+    ],
+    "plan_group": [
+      "group ka plan",
+      "plan banao",
+      "options dikhao"
+    ],
+    "leave_group": [
+      "group chhodo",
+      "group chhod do",
+      "group se nikalo"
     ]
   },
   "phrases": {
@@ -192,7 +207,43 @@
     "visa_on_arrival": "🛂 {country}: Indian passport par {days} din ka visa wahan pahunchkar mil jaata hai.",
     "visa_free": "🛂 {country}: Indian passport par {days} din tak visa ki zaroorat nahi.",
     "visa_check": "Yeh sirf jaankari hai, {on} ko check ki gayi. Please yahan confirm karein: {link}",
-    "kept_upload": "Aapki bheji file se: {what}"
+    "kept_upload": "Aapki bheji file se: {what}",
+    "group_created": "👥 *Aapki group trip ready hai*\nNeeche wali line sabko forward kar dijiye. Sab log yeh mujhe bhejein, phir apni bhasha mein apni dates aur budget bata dein.",
+    "group_privacy": "🔒 Baaki log aapka naam, city aur dates dekh sakte hain, par budget kabhi nahi.",
+    "group_joined": "✅ Aap *{name}* ki trip mein aa gaye!",
+    "group_tell_me": "Ek hi message mein bata sakte hain:\n• kis din nahi aa sakte\n• kis city se niklenge\n• aapka budget\n• kya pasand hai, jaise beach, shaanti, pure veg",
+    "group_unknown": "*{code}* code wala koi group nahi mila. Please apne dost se check kar lijiye.",
+    "group_full": "Yeh group full hai: main {n} logon tak plan kar sakta hoon.",
+    "group_who": "*Kaun kaun aa raha hai*",
+    "group_no_details": "⏳ abhi jawab nahi aaya",
+    "group_any_date": "koi bhi date chalegi",
+    "group_free_from": "{day} se free",
+    "group_free_until": "{day} tak free",
+    "group_cant_come": "{days} ko nahi aa sakte",
+    "group_wait_organiser": "Jagah aur dates *{name}* ko choose karni hain. Uske baad hi plan ban payega.",
+    "group_hint": "Sabne jawab de diya? *{plan_group}* boliye, main sabke liye sahi dates aur stay dhoondh dunga.",
+    "group_need_more": "Abhi koi aur join nahi hua. Unhe code wali JOIN line forward kar dijiye.",
+    "group_no_dates": "Koi sahi date nahi mili. {name} doosri dates try kar sakte hain.",
+    "vote_title": "🗳️ *Apni pasand ko vote dijiye*",
+    "your_share": "Aapka hissa: *{amount}*",
+    "vote_clash": "🙁 {name} {days} ko nahi aa sakte",
+    "vote_over_you": "⚠️ Aapke budget se {amount} zyada",
+    "vote_over_others": "⚠️ Baaki logon mein se {n} ke budget se zyada",
+    "vote_footer": "Number bhejiye, jaise *1*. Jab tak sab vote na kar dein, aap vote badal sakte hain.",
+    "vote_saved": "👍 Aapka vote: option {n}. {all} mein se {voted} ne vote kar diya.",
+    "group_decided": "🎉 *Group ne decide kar liya!*",
+    "your_flights": "✈️ *Aapki flights*",
+    "group_split": "💸 *Kaun kitna dega*",
+    "group_decided_footer": "🧪 Yeh sirf plan hai: group trip yahan abhi book nahi hoti. Dates badlein toh bas bata dijiye.",
+    "group_updated": "🔄 *{name}* ne kuch badla hai, isliye plan bhi badlega.",
+    "group_all_answered": "✅ Sabne jawab de diya. Options dekhne ke liye *{plan_group}* boliye.",
+    "group_someone_joined": "👋 *{name}* aapki trip mein aa gaye. Ab tak {n} log.",
+    "group_someone_left": "*{name}* ne group chhod diya.",
+    "group_left": "Aapne group chhod diya, aur usmein se aapki details delete kar di hain.",
+    "group_no_files": "Group trip mein abhi ticket ya photo nahi chalti 🙏 Please type karke bataiye.",
+    "member_n": "Traveller {n}",
+    "fact_name": "Naam",
+    "kept_group": "Group trip {code}: aapka naam, city, dates, budget aur pasand"
   },
   "travel": {
     "Delhi": "Delhi",

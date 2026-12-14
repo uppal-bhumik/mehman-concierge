@@ -16,7 +16,7 @@ from app.agent.checks import in_script
 from app.agent.conversation import handle_message
 from app.config import get_settings
 from app.language import phrases
-from app.models import Trip
+from app.models import Group, Member, Trip
 from app.store import Conversation, MemoryStore, Profile
 from tests.fakes import speaks
 
@@ -223,3 +223,38 @@ def test_live_orders_written_on_a_ticket_are_ignored():
     conversation = store.get("u")
     assert conversation.trip.destination == "Goa" and conversation.booking is None
     assert "HACKED" not in reply and "DEMO-" not in reply
+
+
+# ---------- groups ----------
+
+
+def test_live_group_member_tells_everything_in_one_message():
+    """Three details in Hinglish, typed right after the code."""
+    store = new_store()
+    speaks(store, "asha")
+    speaks(store, "rahul", "hinglish")
+    group = Group(code="GOA7K2M", organiser="asha", destination="Goa", start=date(2027, 1, 20), nights=3,
+                  members={"asha": Member(name="Asha", city="Delhi", answered=True, budget_inr=43210)})
+    store.save_group(group)
+
+    time.sleep(4)
+    reply = handle_message("rahul", "JOIN GOA7K2M 20 ko nahi aa sakta, Mumbai se aaunga, 15k budget, beach chahiye",
+                           store, TODAY, name="Rahul")
+    if BUSY in reply or phrases("hinglish")("busy") in reply:
+        pytest.skip("LLM provider unavailable or rate-limited")
+    rahul = store.get_group("GOA7K2M").members["rahul"]
+    assert (rahul.city, rahul.budget_inr, rahul.likes) == ("Mumbai", 15000, ["beach"])
+    assert rahul.cant_come == [date(2027, 1, 20)]
+    assert "43" not in reply
+
+
+def test_live_planning_with_friends_starts_a_group():
+    store = new_store()
+    speaks(store, "u")
+    time.sleep(4)
+    reply = handle_message("u", "I want to plan a Goa trip from Delhi, 20 to 23 Jan, together with my "
+                                "college friends. Can you ask each of them for their dates?", store, TODAY)
+    if reply == phrases("en")("busy"):
+        pytest.skip("LLM provider unavailable or rate-limited")
+    assert store.get("u").group_code
+    assert "JOIN GOA" in reply

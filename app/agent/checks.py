@@ -10,7 +10,7 @@ import unicodedata
 from datetime import timedelta
 
 from app.language import Phrases, letter_scripts
-from app.models import Itinerary
+from app.models import Group, GroupPlan, Itinerary
 from app.travel.airports import find_airport
 from app.travel.flights import load_schedule
 from app.travel.stays import load_stays
@@ -60,6 +60,23 @@ def check_plan(plan: Itinerary) -> list[str]:
 
     if total != plan.total_price_inr:
         problems.append(f"the total says {plan.total_price_inr} but the parts add up to {total}")
+    return problems
+
+
+def check_group_plan(group: Group, plan: GroupPlan) -> list[str]:
+    """The same checks for every piece, and nobody forgotten or overcharged."""
+    problems = check_plan(plan.stay)
+    for part in plan.parts:
+        problems += check_plan(part.plan)
+    if sum(plan.shares.values()) != plan.total_price_inr:
+        problems.append("the shares don't add up to the total")
+    if set(plan.shares) != set(group.members):
+        problems.append("someone is missing from the cost split")
+    if plan.stay.trip.travellers != group.headcount():
+        problems.append("the stay is for a different number of people")
+    travelling = sorted(uid for part in plan.parts for uid in part.members)
+    if travelling != sorted(uid for uid in group.members if group.city_of(uid) != group.destination):
+        problems.append("someone has no way to get there, or is counted twice")
     return problems
 
 

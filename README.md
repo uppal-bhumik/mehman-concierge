@@ -19,6 +19,10 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
   cab timed to your real landing, hotel nights, day-by-day plan. Anything it can't read, it asks for
 - **Send a photo of a place:** "this looks like Palolem Beach, Goa", with stays and ideas. If it isn't
   sure, it asks first
+- **Plans for a group:** friends join with a code (`JOIN GOA7K2M`), each in their own chat and their own
+  language. It finds dates that suit everyone (or says who can't come), plans flights from each
+  person's city to one shared stay, runs a vote and splits the cost to the rupee. Nobody sees anyone
+  else's budget, not even the model that answers them
 - **Visa note** for trips abroad (Indian passports), with the date it was checked and the official site
 - **Checks that a plan suits the people:** a second model reviews it, so grandparents don't end up in a
   party hostel. If the better stay breaks the budget, the traveller decides
@@ -37,7 +41,6 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 ## Planned
 
 - **Photos and PDFs over WhatsApp:** today they work in the terminal chat only
-- **Group planning:** collect everyone's dates and budgets, spot conflicts, split the cost
 - **Voice notes:** understand spoken messages in the same languages
 
 ## Real vs simulated
@@ -53,6 +56,7 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
 | Visa notes | A small table checked by hand on 14 Dec 2026. Information only, not live |
 | Flight delays | Told to us by the traveller. No live flight tracking |
 | Booking | **Simulated.** No airline, hotel or payment is contacted |
+| Group trips | A plan, a vote and a cost split. **Nothing can be booked for a group**, up to 9 people. Members message the bot privately: WhatsApp's own group chats need an Official Business Account. Anyone who has the code can join, and guessing codes isn't rate-limited yet |
 | Memory | Real: SQLite file in `data/`. Survives restarts; one server process only |
 
 ## Run it
@@ -66,6 +70,7 @@ pip install -r requirements.txt
 copy .env.example .env             # macOS/Linux: cp .env.example .env   (then add your LLM key)
 
 python cli.py                      # chat in the terminal. To send a file: send C:\path\ticket.pdf
+                                   # to play a group: "as rahul" to become Rahul, "as me" to go back
 python eval.py                     # how accurately are tickets and photos read? (uses the LLM)
 python -m pytest -k "not live"     # offline tests, no API calls
 python -m pytest                   # also runs the live LLM tests
@@ -82,9 +87,10 @@ app/
   language.py        the chosen language: fixed texts, and words like yes and no
   phrases/           one file per language
   store.py           memory in SQLite: chats, people, bookings, seen messages
-  agent/             orchestrator (the agent loop), its tools, the three checkpoints, reply templates
+  agent/             orchestrator (the agent loop), its tools, the three checkpoints, reply templates,
+                     and group trips: joining, voting, news for the others
   uploads/           opens a file, reads it with a vision model, checks the result
-  travel/            trip planner, places, plus mock flights, stays, rides and activities
+  travel/            trip planner, group planner, places, plus mock flights, stays, rides and activities
   whatsapp/          receives and sends messages through the WhatsApp Cloud API
 scripts/
   make_test_uploads.py   makes the sample tickets in tests/uploads/

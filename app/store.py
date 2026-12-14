@@ -3,13 +3,15 @@
 Every WhatsApp message arrives on its own, so for each one we load the state, work on
 it, and save it back. SQLite is a database in a single file: no server to run.
 
-Five tables:
+Seven tables:
 - conversations  the trip being planned now (short-term, forgotten after 14 days)
 - users          stable facts about a person (long-term, until they say "forget me")
 - bookings       simulated bookings, which double as past trips
 - messages       which WhatsApp messages we have seen, so a resend isn't answered twice.
                  The text is kept only until the message is answered.
 - uploads        what we read from a ticket or photo. Never the file itself
+- groups         trips planned together, shared by everyone who joined with the code
+- news           messages waiting to go to other people in a group ("Rahul has joined")
 """
 
 import logging
@@ -26,13 +28,14 @@ from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
 from app.language import LanguageCode
-from app.models import Booking, FlightChange, Itinerary, Quote, Trip
+from app.models import Booking, FlightChange, Group, Itinerary, Quote, Trip
 from app.uploads.reader import Reading, ReadPlace
 
 log = logging.getLogger(__name__)
 
 MAX_HISTORY = 6  # recent messages kept, so short replies make sense
 CONVERSATION_LASTS = timedelta(days=14)
+GROUPS_LAST = timedelta(days=60)
 MESSAGE_IDS_LAST = timedelta(days=7)  # WhatsApp stops resending long before this
 
 SCHEMA = """
@@ -49,6 +52,10 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE TABLE IF NOT EXISTS uploads (
     user_id TEXT NOT NULL, file_hash TEXT NOT NULL, reading TEXT NOT NULL, read_at TEXT NOT NULL,
     PRIMARY KEY (user_id, file_hash));
+CREATE TABLE IF NOT EXISTS groups (
+    code TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS news (
+    id INTEGER PRIMARY KEY, user_id TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL);
 """
 
 
@@ -63,6 +70,7 @@ class Conversation(BaseModel):
     quote: Quote | None = None  # waiting for a yes
     booking: Booking | None = None
     choosing_language: bool = False  # we just showed the language menu again
+    group_code: str | None = None  # set = this chat is now about that group's trip
     waiting: str | None = None  # what they asked before picking a language
     waiting_upload: Reading | None = None  # and what they sent
     ticket: Reading | None = None  # the latest ticket as read, so they can correct one detail
@@ -93,6 +101,7 @@ class Fact(BaseModel):
 
 class Profile(BaseModel):
     language: LanguageCode | None = None  # they choose it; None = we haven't asked yet
+    name: str | None = None  # as WhatsApp shows it
     facts: dict[FactName, Fact] = {}
 
 
@@ -174,9 +183,10 @@ class MemoryStore:
                               (user_id,)).fetchall()
 
     def forget(self, user_id: str) -> None:
-        """"Forget me": delete every row about this person, from every table."""
+        """"Forget me": delete every row about this person, from every table. Groups are shared,
+        so they are left one by one first (see agent/group.py)."""
         with self._connect() as db:
-            for table in ("conversations", "users", "bookings", "messages", "uploads"):
+            for table in ("conversations", "users", "bookings", "messages", "uploads", "news"):
                 db.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
 
     # ---------- tickets and photos ----------
@@ -193,6 +203,46 @@ class MemoryStore:
             rows = db.execute("SELECT file_hash, reading FROM uploads WHERE user_id = ? ORDER BY read_at",
                               (user_id,)).fetchall()
         return {row["file_hash"]: Reading.model_validate_json(row["reading"]) for row in rows}
+
+    # ---------- groups ----------
+
+    def get_group(self, code: str) -> Group | None:
+        with self._connect() as db:
+            row = db.execute("SELECT state FROM groups WHERE code = ?", (code,)).fetchone()
+        return Group.model_validate_json(row["state"]) if row else None
+
+    def save_group(self, group: Group, news: dict[str, str] = {}) -> None:
+        """Save the group and what the others should hear about it, in one go. A group nobody
+        is in any more is deleted."""
+        now = datetime.now().isoformat()
+        with self._connect() as db:
+            if not group.members:
+                db.execute("DELETE FROM groups WHERE code = ?", (group.code,))
+                return
+            db.execute("INSERT OR REPLACE INTO groups VALUES (?, ?, ?)",
+                       (group.code, group.model_dump_json(), now))
+            for user_id, text in news.items():
+                db.execute("INSERT INTO news (user_id, text, created_at) VALUES (?, ?, ?)",
+                           (user_id, text, now))
+
+    def groups_of(self, user_id: str) -> list[Group]:
+        with self._connect() as db:
+            rows = db.execute("SELECT state FROM groups ORDER BY updated_at").fetchall()
+        groups = [Group.model_validate_json(row["state"]) for row in rows]
+        return [g for g in groups if user_id in g.members]
+
+    def take_news(self, anyone: bool = False) -> list[tuple[str, str]]:
+        """(user, text) pairs to send now. Taking them deletes them, so nothing is sent twice.
+
+        WhatsApp lets us write first only to people who messaged us in the last 24 hours, so the
+        rest waits until they do. `anyone` skips that rule, for the terminal.
+        """
+        since = (datetime.now() - timedelta(hours=24)).isoformat()
+        with self._connect() as db:
+            rows = db.execute(
+                "DELETE FROM news WHERE ? OR user_id IN (SELECT user_id FROM messages WHERE received_at > ?) "
+                "RETURNING id, user_id, text", (anyone, since)).fetchall()
+        return [(row["user_id"], row["text"]) for row in sorted(rows, key=lambda r: r["id"])]
 
     # ---------- incoming messages ----------
 
@@ -228,6 +278,8 @@ class MemoryStore:
                        ((now - MESSAGE_IDS_LAST).isoformat(),))
             db.execute("DELETE FROM uploads WHERE read_at < ?",
                        ((now - CONVERSATION_LASTS).isoformat(),))
+            db.execute("DELETE FROM groups WHERE updated_at < ?", ((now - GROUPS_LAST).isoformat(),))
+            db.execute("DELETE FROM news WHERE created_at < ?", ((now - MESSAGE_IDS_LAST).isoformat(),))
 
 
 @lru_cache

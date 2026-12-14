@@ -16,6 +16,7 @@ from app.agent.conversation import handle_message
 from app.config import Settings
 from app.language import phrases
 from app.main import app
+from app.models import Group, Member
 from app.store import MemoryStore
 from app.whatsapp import client as wa_client
 from app.whatsapp import webhook
@@ -51,7 +52,7 @@ def sent(monkeypatch, tmp_path):
     """Fake the bot brain and the sender; return the list of (to, body) 'sent'."""
     outbox = []
     monkeypatch.setattr(webhook, "get_settings", make_settings)
-    monkeypatch.setattr(webhook, "handle_message", lambda user, text, store: f"echo: {text}")
+    monkeypatch.setattr(webhook, "handle_message", lambda user, text, store, name=None: f"echo: {text}")
     monkeypatch.setattr(webhook, "send_text", lambda to, body: outbox.append((to, body)))
     memory = MemoryStore(tmp_path / "test.db")
     monkeypatch.setattr(webhook, "get_store", lambda: memory)
@@ -86,6 +87,23 @@ def test_text_message_gets_a_reply(sent):
     assert sent == [("919812345678", "echo: Delhi se Dubai")]
 
 
+def test_group_news_goes_out_after_the_reply(sent):
+    """Rahul joins: he gets the answer, then Asha hears about it, with his WhatsApp name."""
+    store = webhook.get_store()
+    store.receive("wamid.0", "911111111111", "hi")  # Asha wrote today, so we may write to her
+    group = Group(code="GOA7K2M", organiser="911111111111", members={"911111111111": Member(name="Asha")})
+    store.save_group(group, {"911111111111": "Rahul has joined"})
+    http.post("/webhook", json=payload())
+    assert sent == [("919812345678", "echo: Delhi se Dubai"), ("911111111111", "Rahul has joined")]
+
+
+def test_whatsapp_name_is_read():
+    body = payload()
+    body["entry"][0]["changes"][0]["value"]["contacts"] = [
+        {"wa_id": "919812345678", "profile": {"name": "Rahul"}}]
+    assert webhook.parse_messages(body)[0].name == "Rahul"
+
+
 def test_duplicate_message_is_answered_once(sent):
     http.post("/webhook", json=payload(msg_id="wamid.same"))
     http.post("/webhook", json=payload(msg_id="wamid.same"))  # Meta retried
@@ -113,7 +131,7 @@ def test_send_failure_does_not_crash(sent, monkeypatch):
 
 
 def test_bug_in_our_code_still_gets_an_apology(sent, monkeypatch):
-    def bug(*args):
+    def bug(*args, **kwargs):
         raise KeyError("oops")
     monkeypatch.setattr(webhook, "handle_message", bug)
     assert http.post("/webhook", json=payload()).status_code == 200

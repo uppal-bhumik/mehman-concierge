@@ -31,6 +31,7 @@ class IncomingMessage:
     id: str
     sender: str  # phone number, e.g. "919812345678"
     text: str | None  # None for photos, voice notes, stickers...
+    name: str | None = None  # what they call themselves on WhatsApp
 
 
 # ---------- 1. verification handshake ----------
@@ -71,7 +72,7 @@ def process(message: IncomingMessage) -> None:
     """Runs after the 200 has been sent: think, then reply."""
     log.info("Message from %s", hide(message.sender))  # no text or full number in the logs
     try:
-        send_text(message.sender, handle_message(message.sender, message.text, get_store()))
+        send_text(message.sender, handle_message(message.sender, message.text, get_store(), name=message.name))
     except WhatsAppError as e:
         log.error("Could not send reply to %s: %s", hide(message.sender), e)
     except Exception:
@@ -80,6 +81,17 @@ def process(message: IncomingMessage) -> None:
     finally:
         # Even after an error: a message that breaks us must not be retried forever
         get_store().finish(message.id)
+    send_news()
+
+
+def send_news() -> None:
+    """Tell the rest of a group what just happened. Each message is taken before it is sent: losing
+    one is better than sending it again and again, and the next reply shows the group anyway."""
+    for user_id, text in get_store().take_news():
+        try:
+            send_text(user_id, text)
+        except WhatsAppError as e:
+            log.error("Could not send group news to %s: %s", hide(user_id), e)
 
 
 def try_to_apologise(to: str) -> None:
@@ -105,9 +117,12 @@ def parse_messages(payload: dict) -> list[IncomingMessage]:
     found = []
     for entry in payload.get("entry", []):
         for change in entry.get("changes", []):
-            for msg in change.get("value", {}).get("messages", []):
+            value = change.get("value", {})
+            names = {c.get("wa_id"): c.get("profile", {}).get("name") for c in value.get("contacts", [])}
+            for msg in value.get("messages", []):
                 text = msg.get("text", {}).get("body") if msg.get("type") == "text" else None
-                found.append(IncomingMessage(id=msg["id"], sender=msg["from"], text=text))
+                found.append(IncomingMessage(id=msg["id"], sender=msg["from"], text=text,
+                                             name=names.get(msg["from"])))
     return found
 
 

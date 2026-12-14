@@ -12,11 +12,12 @@ from datetime import date
 
 from app.agent.checks import check_reply
 from app.agent.llm import ask_llm
-from app.agent.prompts import CONTEXT, SYSTEM_PROMPT
+from app.agent.group_tools import GROUP_TOOLS, GroupToolbox, group_context
+from app.agent.prompts import CONTEXT, GROUP_CONTEXT, GROUP_PROMPT, SYSTEM_PROMPT
 from app.agent.reviewer import review_plan
 from app.agent.tools import TOOLS, Toolbox, describe_plan
 from app.language import phrases
-from app.store import Conversation, Profile
+from app.store import Conversation, MemoryStore, Profile
 from app.uploads.reader import Reading
 
 log = logging.getLogger(__name__)
@@ -32,6 +33,8 @@ def run_agent(
     profile: Profile | None = None,
     past_trips: list = [],
     upload: Reading | None = None,
+    store: MemoryStore | None = None,
+    user_id: str = "",
 ) -> str:
     """Handle one message. Updates `conversation` and `profile`, and returns the reply.
 
@@ -40,7 +43,9 @@ def run_agent(
     """
     today = today or date.today()
     profile = profile if profile is not None else Profile()
-    toolbox = Toolbox(conversation, profile, text, today)
+    in_group = conversation.group_code is not None
+    kind, tools = (GroupToolbox, GROUP_TOOLS) if in_group else (Toolbox, TOOLS)
+    toolbox = kind(conversation, profile, text, today, store, user_id)
     said = text  # what goes into the chat history
     if upload:
         result = toolbox.open_upload(upload)
@@ -51,9 +56,15 @@ def run_agent(
         text = (f"{said}\n[SYSTEM, not the traveller] We have already read their file and used it: "
                 f"{json.dumps(result, ensure_ascii=False)}. Don't repeat the details. Only record what "
                 "their own words add, if anything, then reply.")
-    context = describe_state(conversation, today, profile, past_trips)
+    if in_group:
+        prompt = GROUP_PROMPT
+        context = GROUP_CONTEXT.format(
+            today=f"{today.isoformat()} ({today:%A})", language=toolbox.say.for_model,
+            group=group_context(store.get_group(conversation.group_code), user_id))
+    else:
+        prompt, context = SYSTEM_PROMPT, describe_state(conversation, today, profile, past_trips)
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT + "\n" + context},
+        {"role": "system", "content": prompt + "\n" + context},
         *conversation.history,
         {"role": "user", "content": text},
     ]
@@ -65,7 +76,7 @@ def run_agent(
     reviewed = False
 
     for round_number in range(1, MAX_ROUNDS + 1):
-        answer = ask_llm(messages, TOOLS)
+        answer = ask_llm(messages, tools)
         # Send it back whole: Gemini attaches a signature to tool calls and wants it returned
         messages.append(answer.model_dump(exclude_none=True))
 
@@ -94,7 +105,8 @@ def run_agent(
             continue
 
         problems = check_reply(message, "\n".join(facts), changed=toolbox.changed_anything(),
-                               booked=conversation.booking is not None, language=toolbox.say)
+                               booked=conversation.booking is not None and not in_group,
+                               language=toolbox.say)
         if not problems and not reviewed and toolbox.shown == "the plan":
             reviewed = True  # one opinion per message: advice, not an endless debate
             advice = review_plan(conversation)

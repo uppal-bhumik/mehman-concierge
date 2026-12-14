@@ -14,13 +14,13 @@ from datetime import date, time
 
 from pydantic import ValidationError
 
-from app.agent import plan_reply, replies
+from app.agent import group, group_reply, plan_reply, replies
 from app.agent.approval import make_quote
 from app.language import LANGUAGES, Phrases, named_language, phrases
 from app.agent.checks import check_plan
 from app.agent.merge import merge_trips
 from app.models import Itinerary, Stay, StayOption, Trip, TripUpdate
-from app.store import Conversation, Fact, Profile
+from app.store import Conversation, Fact, MemoryStore, Profile
 from app.travel.changes import make_change
 from app.travel.flights import search_flights, served_routes
 from app.travel.places import find_place
@@ -125,6 +125,11 @@ TOOLS = [
           "writes a message in another language.",
           {"language": {"type": "string", "description": "Its English name, e.g. 'Gujarati'"}},
           ["language"]),
+    _tool("start_group",
+          "They want to plan this trip TOGETHER with friends or family who will each answer for "
+          "themselves ('dosto ke saath plan karna hai', 'sabse poochh lo'). Gives them a code to share. "
+          "Not for someone who simply tells you how many people are going. Record any trip details "
+          "with update_trip first.", {}),
     _tool("show_plan", "Show the current plan again, unchanged.", {}),
     _tool("reply",
           "Finish. Send this short message, with the latest plan or list added below it by the system.",
@@ -135,8 +140,10 @@ TOOLS = [
 class Toolbox:
     """Runs tools for one incoming message."""
 
-    def __init__(self, conversation: Conversation, profile: Profile, text: str, today: date) -> None:
+    def __init__(self, conversation: Conversation, profile: Profile, text: str, today: date,
+                 store: MemoryStore | None = None, user_id: str = "") -> None:
         self.conversation = conversation
+        self.store, self.user_id = store, user_id  # only groups need these: they are shared
         self.profile = profile
         self.text, self.today = text, today  # the message being answered: where a fact came from
         self.stay_locked = False  # set when a swap would break the budget: the traveller decides
@@ -147,12 +154,7 @@ class Toolbox:
 
     def run(self, name: str, arguments: str) -> dict:
         """Run one tool. Mistakes come back as {"error": ...} so the model can fix them."""
-        tool = {"update_trip": self.update_trip, "search_stays": self.search_stays,
-                "choose_stay": self.choose_stay, "show_plan": self.plan,
-                "report_flight_change": self.report_flight_change,
-                "ask_to_book": self.ask_to_book, "remember_fact": self.remember_fact,
-                "change_language": self.change_language,
-                "correct_ticket": self.correct_ticket}.get(name)
+        tool = self._tools().get(name)
         if tool is None:
             return {"error": f"there is no tool called {name}"}
         try:
@@ -161,6 +163,14 @@ class Toolbox:
             return {"error": short_error(e)}
         except (ToolError, TypeError, ValueError) as e:  # bad JSON and bad times are ValueErrors
             return {"error": str(e)}
+
+    def _tools(self) -> dict[str, Callable[..., dict]]:
+        return {"update_trip": self.update_trip, "search_stays": self.search_stays,
+                "choose_stay": self.choose_stay, "show_plan": self.plan,
+                "report_flight_change": self.report_flight_change,
+                "ask_to_book": self.ask_to_book, "remember_fact": self.remember_fact,
+                "change_language": self.change_language, "correct_ticket": self.correct_ticket,
+                "start_group": self.start_group}
 
     def _show(self, render: Callable[[Phrases], str], in_short: str) -> None:
         """Only the latest card is sent: a list it looked at on the way is not shown.
@@ -186,7 +196,8 @@ class Toolbox:
 
     def _state(self) -> tuple:
         c = self.conversation
-        return c.trip, c.stay_id, dict(c.flight_changes), dict(self.profile.facts), self.profile.language
+        return (c.trip, c.stay_id, dict(c.flight_changes), dict(self.profile.facts),
+                self.profile.language, c.group_code)
 
     # ---------- the tools ----------
 
@@ -265,6 +276,11 @@ class Toolbox:
         self._show(lambda say: plan_reply.show_flight_change(say, before, after, flight),
                    "the flight change")
         return result
+
+    def start_group(self) -> dict:
+        g = group.start(self.store, self.user_id, self.conversation, self.profile)
+        self._show(lambda say: group_reply.show_created(say, g, self.user_id), "the group's code")
+        return {"group_started": g.code, "they_should": "forward the code to their friends"}
 
     def remember_fact(self, name: str, value: str) -> dict:
         fact = Fact(value=value[:100], said=self.text[:200], on=self.today)

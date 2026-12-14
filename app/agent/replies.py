@@ -10,7 +10,7 @@ first, so the same plan can be shown in any of them.
 from datetime import date
 
 from app.language import Phrases
-from app.models import Flight, FlightOption, Stay, Trip
+from app.models import Flight, FlightOption, Group, Stay, Trip
 from app.store import Profile
 from app.uploads.reader import Reading, ReadPlace
 from app.uploads.ticket import TicketProblem, airline_and_number
@@ -87,10 +87,13 @@ def describe_upload(say: Phrases, reading: Reading) -> str | None:
 
 
 def show_details(
-    say: Phrases, profile: Profile, past_trips: list, trip: Trip, uploads: list[Reading] = []
+    say: Phrases, profile: Profile, past_trips: list, trip: Trip, uploads: list[Reading] = [],
+    groups: list[Group] = [],
 ) -> str:
     """Everything we hold about this person, and how we know it."""
     lines = [f"• {say('fact_language')}: {say.own_name}"]
+    if profile.name:
+        lines.append(f"• {say('fact_name')}: {profile.name}")
     for name, fact in profile.facts.items():
         lines.append("• " + say("fact", label=say(f"fact_{name}"), value=say.name(fact.value),
                                 said=fact.said, on=say.date(fact.on)))
@@ -100,6 +103,7 @@ def show_details(
                                 on=say.date(date.fromisoformat(past["start_date"]))))
     for what in filter(None, (describe_upload(say, reading) for reading in uploads)):
         lines.append("• " + say("kept_upload", what=what))
+    lines += [f"• {say('kept_group', code=g.code)}" for g in groups]
     if trip != Trip():
         lines.append("• " + say("planning_now", summary=trip_summary(say, trip)))
     return "\n".join([say("details_title"), *lines, "", say("details_footer")])
