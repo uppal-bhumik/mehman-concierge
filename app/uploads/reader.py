@@ -10,7 +10,7 @@ import logging
 import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ValidationError
+from pydantic import BaseModel, BeforeValidator, ValidationError, model_validator
 
 from app.agent import llm
 from app.uploads.files import OpenedFile, UploadProblem, open_file
@@ -26,10 +26,25 @@ def clean(value: object) -> str | None:
     return None if text.casefold() in ("", "null", "none", "unknown", "n/a", "na") else text
 
 
+def whole_number(value: object) -> int | None:
+    """3 or "3". Anything else ("2 adults") is unknown: a side detail can't sink the reading."""
+    return int(value) if str(value).isdecimal() else None
+
+
 Text = Annotated[str | None, BeforeValidator(clean)]
+Count = Annotated[int | None, BeforeValidator(whole_number)]
 
 
-class ReadFlight(BaseModel):
+class AsRead(BaseModel):
+    """The model writes null for whatever doesn't apply; that means the same as leaving it out."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def drop_nulls(cls, data: object) -> object:
+        return {k: v for k, v in data.items() if v is not None} if isinstance(data, dict) else data
+
+
+class ReadFlight(AsRead):
     """One flight as printed. Anything unreadable is None."""
 
     airline: Text = None
@@ -44,7 +59,7 @@ class ReadFlight(BaseModel):
     arrive_time: Text = None
 
 
-class ReadPlace(BaseModel):
+class ReadPlace(AsRead):
     name: Text = None  # "Palolem Beach"
     region: Text = None  # "Goa"
     country: Text = None
@@ -52,13 +67,13 @@ class ReadPlace(BaseModel):
     confidence: float = 0
 
 
-class Reading(BaseModel):
+class Reading(AsRead):
     """Everything we keep from an upload. The file itself is never stored."""
 
     kind: Literal["flight_ticket", "place", "other"]
     flights: list[ReadFlight] = []
     pnr: Text = None
-    passengers: int | None = None  # how many, never who: we don't need their names
+    passengers: Count = None  # how many, never who: we don't need their names
     boarding_pass: bool = False
     place: ReadPlace | None = None
 

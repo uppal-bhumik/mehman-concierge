@@ -414,6 +414,16 @@ def test_bad_files_get_a_clear_answer(store, data, key):
     assert handle_message("u1", None, store, TODAY, upload=data) == EN(key)
 
 
+def test_nulls_and_odd_side_details_do_not_lose_a_good_reading(monkeypatch):
+    """The real model writes null for everything that doesn't apply, e.g. for a photo."""
+    answer = dict(kind="place", flights=None, pnr=None, passengers="2 adults", boarding_pass=None,
+                  place=dict(name="Palolem Beach", region="Goa", country=None, hotel=None, confidence=None))
+    monkeypatch.setattr(llm, "ask_reader", lambda m: json.dumps(answer))
+    reading = reader.read_upload(picture())
+    assert reading.place.name == "Palolem Beach" and reading.place.confidence == 0
+    assert reading.flights == [] and reading.passengers is None
+
+
 def test_nonsense_from_the_model_is_not_a_crash(monkeypatch):
     monkeypatch.setattr(llm, "ask_reader", lambda m: "I think it is a ticket")
     with pytest.raises(UploadProblem):

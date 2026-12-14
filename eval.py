@@ -16,6 +16,7 @@ from pathlib import Path
 from app.agent.llm import LLMUnavailable
 from app.agent.tools import SURE
 from app.travel.places import find_place
+from app.uploads.files import UploadProblem
 from app.uploads.reader import ReadFlight, Reading, read_upload
 from app.uploads.ticket import airline_and_number, to_date
 
@@ -55,6 +56,8 @@ def read_patiently(data: bytes) -> Reading | None:
             return read_upload(data)
         except LLMUnavailable:
             time.sleep(15 * (attempt + 1))
+        except UploadProblem:
+            return Reading(kind="other")  # the traveller would be told we can't read it
     return None
 
 
