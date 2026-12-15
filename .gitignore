@@ -14,9 +14,6 @@ data/
 *.db-shm
 *.sqlite3
 
-# Bhumik's old project, reference only. Deleted once everything is ported.
-away_for_reuse/
-
 # Local notes for Claude Code, including pitch plans (not for the public repo)
 CLAUDE.md
 .claude/
