@@ -814,5 +814,53 @@
     "duration_minutes": 240,
     "stops": 0,
     "price_inr": 14100
+  },
+  {
+    "airline": "IndiGo",
+    "flight_number": "6E 6731",
+    "origin": "AMD",
+    "destination": "GOX",
+    "depart": "13:10",
+    "arrive": "15:05",
+    "arrive_day_offset": 0,
+    "duration_minutes": 115,
+    "stops": 0,
+    "price_inr": 5200
+  },
+  {
+    "airline": "IndiGo",
+    "flight_number": "6E 6732",
+    "origin": "GOX",
+    "destination": "AMD",
+    "depart": "17:30",
+    "arrive": "19:25",
+    "arrive_day_offset": 0,
+    "duration_minutes": 115,
+    "stops": 0,
+    "price_inr": 5400
+  },
+  {
+    "airline": "Akasa Air",
+    "flight_number": "QP 1741",
+    "origin": "AMD",
+    "destination": "GOI",
+    "depart": "08:05",
+    "arrive": "10:05",
+    "arrive_day_offset": 0,
+    "duration_minutes": 120,
+    "stops": 0,
+    "price_inr": 5900
+  },
+  {
+    "airline": "Akasa Air",
+    "flight_number": "QP 1742",
+    "origin": "GOI",
+    "destination": "AMD",
+    "depart": "19:50",
+    "arrive": "21:50",
+    "arrive_day_offset": 0,
+    "duration_minutes": 120,
+    "stops": 0,
+    "price_inr": 6100
   }
 ]

@@ -2,6 +2,7 @@
   {"name": "Delhi", "country": "India", "airports": ["DEL"], "aliases": ["New Delhi", "Dilli"]},
   {"name": "Mumbai", "country": "India", "airports": ["BOM"], "aliases": ["Bombay"]},
   {"name": "Bengaluru", "country": "India", "airports": ["BLR"], "aliases": ["Bangalore"]},
+  {"name": "Ahmedabad", "country": "India", "airports": ["AMD"], "aliases": ["Amdavad"]},
   {"name": "Goa", "country": "India", "airports": ["GOI", "GOX"], "aliases": ["North Goa", "South Goa", "Panaji", "Panjim"]},
   {"name": "Jaipur", "country": "India", "airports": ["JAI"], "aliases": ["Pink City"]},
   {"name": "Manali", "country": "India", "airports": ["KUU"], "aliases": ["Kullu", "Kullu Manali"]},

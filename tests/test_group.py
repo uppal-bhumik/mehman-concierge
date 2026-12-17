@@ -341,3 +341,14 @@ def test_over_budget_is_per_person():
     group = make_group(b=Member(budget_inr=1000))
     plan = make_options(group, TODAY)[0]
     assert over_budget(group, plan) == {"b": plan.shares["b"] - 1000}
+
+
+def test_length_within_a_window_keeps_the_length(trip):
+    """"3 nights, between 20 and 28 January" used to become an 8-night group trip."""
+    trip("asha", "3 nights between 20 and 28 Jan",
+         tools(("update_group_trip", {"start_date": "2027-01-20", "end_date": "2027-01-28", "nights": 3})),
+         tools(("update_group_trip", {"start_date": "2027-01-20", "nights": 3}),
+               ("update_my_part", {"free_from": "2027-01-20", "free_until": "2027-01-28"})), reply("Done"))
+    g = trip.group()
+    assert (g.start, g.nights) == (JAN[19], 3)
+    assert next(iter(g.members.values())).free_until == JAN[27]

@@ -60,7 +60,9 @@ TOOLS = [
               "origin": {"type": "string", "description": "City they start from, in English"},
               "destination": {"type": "string", "description": "City or region they go to, in English"},
               "trip_type": {"type": "string", "enum": ["one_way", "round_trip"]},
-              "depart_date": {"type": "string", "description": "YYYY-MM-DD"},
+              "depart_date": {"type": "string", "description": "YYYY-MM-DD. The day the trip starts, also "
+                              "when they only want a hotel (then it's check-in). If they gave only a "
+                              "month, leave it out: we ask for the day"},
               "return_date": {"type": "string", "description": "YYYY-MM-DD, or hotel check-out"},
               "nights": {"type": "integer", "description": "Length, if no return date was given"},
               "travellers": {"type": "integer"},
@@ -211,6 +213,15 @@ class Toolbox:
                             "Send all the changes again")
         before = self.conversation.trip
         trip = merge_trips(before, TripUpdate.model_validate(changes))
+        nights = changes.get("nights")
+        if nights and changes.get("return_date") and trip.depart_date and trip.return_date:
+            apart = (trip.return_date - trip.depart_date).days
+            if apart != int(nights):  # "3 nights, sometime between 20 and 28 January"
+                raise ToolError(
+                    f"nothing was saved: those dates are {apart} nights apart, not {nights}. If they "
+                    f"want {nights} nights somewhere between those days, leave out return_date and "
+                    "say in your reply that you started on the first day. Otherwise leave out nights. "
+                    "Send all the changes again")
         if trip.depart_date and trip.depart_date != before.depart_date and trip.depart_date < self.today:
             raise ToolError(f"{trip.depart_date} is in the past (today is {self.today}). If they gave no "
                             "year, use the next time that date comes. Send all the changes again")

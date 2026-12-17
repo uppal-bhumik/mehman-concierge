@@ -12,7 +12,7 @@ from PIL import Image
 
 from app.agent import llm, orchestrator
 from app.agent.conversation import handle_message
-from app.agent.llm import LLMUnavailable
+from app.agent.llm import LLMUnavailable, only_json
 from app.language import LANGUAGES, phrases
 from app.store import MemoryStore
 from app.uploads import voice
@@ -169,3 +169,12 @@ def test_voice_texts_exist_in_every_language(language):
     assert "*X*" in say("voice_type_it", text="X")
     assert "3" in say("voice_too_long") and say("voice_unclear")
     assert voice.MAX_SECONDS == 180  # the texts say 3 minutes
+
+
+@pytest.mark.parametrize("answer, clean", [
+    ('{"heard": "Goa } jaana hai"}-', '{"heard": "Goa } jaana hai"}'),  # seen live: one extra character
+    ('```json\n{"heard": null}\n```', '{"heard": null}'),
+    ("not json", "not json"), ('{"heard": ', '{"heard": '), ("", ""),
+])
+def test_stray_characters_around_json_are_dropped(answer, clean):
+    assert only_json(answer) == clean

@@ -1,5 +1,6 @@
 """The one place that talks to the LLM provider."""
 
+import json
 from functools import lru_cache
 
 from openai import APIError, OpenAI
@@ -57,4 +58,15 @@ def _ask_for_json(model: str | None, messages: list[dict]) -> str:
         )
     except APIError as e:
         raise LLMUnavailable(f"LLM request failed: {e}") from e
-    return response.choices[0].message.content or ""
+    return only_json(response.choices[0].message.content or "")
+
+
+def only_json(answer: str) -> str:
+    """The first JSON object in the answer. Models sometimes add a stray character or a code
+    fence around it, and one extra "-" once cost us a perfectly heard voice note."""
+    start = answer.find("{")
+    try:
+        _, end = json.JSONDecoder().raw_decode(answer, start) if start >= 0 else (None, len(answer))
+    except json.JSONDecodeError:
+        return answer  # really broken: whoever asked decides what to do
+    return answer[max(start, 0):end]

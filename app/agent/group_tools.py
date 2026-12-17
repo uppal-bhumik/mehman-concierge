@@ -43,8 +43,9 @@ GROUP_TOOLS = [
     _tool("update_group_trip",
           "Change where, when or how long the GROUP goes. Only the organiser may do this.",
           {"destination": {"type": "string", "description": "In English"},
-           "start_date": DATE, "end_date": DATE,
-           "nights": {"type": "integer", "description": "If they gave a length, not an end date"}}),
+           "start_date": DATE,
+           "end_date": DATE | {"description": "Only if they gave no length"},
+           "nights": {"type": "integer", "description": "The length, if they gave one"}}),
     _tool("suggest_options",
           "Work out dates and stays that suit everyone, and open a vote. Only when they ask for the "
           "plan or the options.", {}),
@@ -122,7 +123,13 @@ class GroupToolbox(Toolbox):
                 begins = changes.get("start", g.start)
                 if begins is None:
                     raise ToolError("need the start date too: ask them")
-                nights = (date.fromisoformat(end_date) - begins).days
+                apart = (date.fromisoformat(end_date) - begins).days
+                if nights not in (None, apart):  # "3 nights, between 20 and 28 January"
+                    raise ToolError(
+                        f"those dates are {apart} nights apart, not {nights}. If they want {nights} nights "
+                        "somewhere between those days, leave out end_date here and give the two days to "
+                        "update_my_part as free_from and free_until. Otherwise leave out nights")
+                nights = apart
             if nights is not None:
                 changes["nights"] = nights
             checked = Group.model_validate(g.model_dump() | changes)

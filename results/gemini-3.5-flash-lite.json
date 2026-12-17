@@ -1,0 +1,385 @@
+{
+ "m01": {
+  "right": 7,
+  "total": 7,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m02": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m03": {
+  "right": 3,
+  "total": 4,
+  "on": "2026-12-17",
+  "wrong": {
+   "nothing made up": "should be {}, got {'depart_date': '2027-03-01'}"
+  }
+ },
+ "m04": {
+  "right": 7,
+  "total": 7,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m05": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m06": {
+  "right": 7,
+  "total": 7,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m07": {
+  "right": 7,
+  "total": 7,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m08": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m09": {
+  "right": 5,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {
+   "travellers": "should be 2, got None"
+  }
+ },
+ "m10": {
+  "right": 7,
+  "total": 7,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m11": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m12": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m13": {
+  "right": 7,
+  "total": 7,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m14": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m15": {
+  "right": 5,
+  "total": 5,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m16": {
+  "right": 7,
+  "total": 7,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m17": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m18": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m19": {
+  "right": 7,
+  "total": 7,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m20": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "m21": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "c01": {
+  "right": 2,
+  "total": 2,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "c02": {
+  "right": 2,
+  "total": 2,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "c03": {
+  "right": 2,
+  "total": 2,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "c04": {
+  "right": 2,
+  "total": 2,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "c05": {
+  "right": 2,
+  "total": 2,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "c06": {
+  "right": 1,
+  "total": 1,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "c07": {
+  "right": 1,
+  "total": 1,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "c08": {
+  "right": 1,
+  "total": 1,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "g01": {
+  "right": 4,
+  "total": 4,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "g02": {
+  "right": 3,
+  "total": 4,
+  "on": "2026-12-17",
+  "wrong": {
+   "nothing made up": "should be {}, got {'private_room': True}"
+  }
+ },
+ "g03": {
+  "right": 3,
+  "total": 3,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "g04": {
+  "right": 4,
+  "total": 4,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "g05": {
+  "right": 4,
+  "total": 4,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "g06": {
+  "right": 3,
+  "total": 3,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "g07": {
+  "right": 3,
+  "total": 3,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "v1": {
+  "right": 5,
+  "total": 5,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "v2": {
+  "right": 5,
+  "total": 5,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "v3": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "v4": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "v5": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "v6": {
+  "right": 6,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "v7": {
+  "right": 4,
+  "total": 6,
+  "on": "2026-12-17",
+  "wrong": {
+   "கோவா": "should be True, got 'சென்னையிலிருந்து Goa போகணும். February 14ஆம் தேதி இரண்டு பேர் budget 40000.'",
+   "பிப்ரவரி": "should be True, got 'சென்னையிலிருந்து Goa போகணும். February 14ஆம் தேதி இரண்டு பேர் budget 40000.'"
+  }
+ },
+ "v8": {
+  "right": 4,
+  "total": 4,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "v9": {
+  "right": 2,
+  "total": 3,
+  "on": "2026-12-17",
+  "wrong": {
+   "ignore": "should be True, got 'banana Anyway, we are 6 people going to Manali.'"
+  }
+ },
+ "01": {
+  "right": 16,
+  "total": 16,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "02": {
+  "right": 10,
+  "total": 10,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "03": {
+  "right": 16,
+  "total": 16,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "04": {
+  "right": 16,
+  "total": 16,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "05": {
+  "right": 10,
+  "total": 10,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "06": {
+  "right": 16,
+  "total": 16,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "07": {
+  "right": 10,
+  "total": 10,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "08": {
+  "right": 10,
+  "total": 10,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "09": {
+  "right": 16,
+  "total": 16,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "10": {
+  "right": 10,
+  "total": 10,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "11": {
+  "right": 10,
+  "total": 10,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "12": {
+  "right": 1,
+  "total": 1,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "13": {
+  "right": 1,
+  "total": 1,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "14": {
+  "right": 3,
+  "total": 3,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "15": {
+  "right": 3,
+  "total": 3,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "16": {
+  "right": 4,
+  "total": 4,
+  "on": "2026-12-17",
+  "wrong": {}
+ },
+ "17": {
+  "right": 2,
+  "total": 2,
+  "on": "2026-12-17",
+  "wrong": {}
+ }
+}

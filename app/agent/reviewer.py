@@ -75,8 +75,11 @@ def make_advice(conversation: Conversation, review: Review) -> Advice:
             f"{concern} {better.name} would suit them better, but the trip would then cost "
             f"₹{swapped.total_price_inr}, which is ₹{swapped.over_budget_inr} over their budget. Keep "
             "the plan. In your reply, tell them the concern and this option, and ask which they want."))
-    return Advice(may_switch=True, text=f"{concern} Call choose_stay with {better.name}: it fits "
-                                        "their budget. Then reply.")
+    text = f"{concern} Call choose_stay with {better.name}: it fits their budget. Then reply."
+    if conversation.stay_id:  # they asked for a swap, so silently undoing it would look broken
+        text += (f" They had asked for a change, so say plainly why you didn't give them "
+                 f"{conversation.plan.stay.stay.name}, and that they can still have it if they want.")
+    return Advice(may_switch=True, text=text)
 
 
 def subject(plan: Itinerary) -> str:

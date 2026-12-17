@@ -61,34 +61,40 @@ If the model's own sentence fails the checks twice, the traveller gets the code-
 
 ## How accurate is it?
 
-Measured on 15 December 2026 with `gemini-3.1-flash-lite`, using `python eval.py`. Typed messages go through
+Measured on 17 December 2026 with `gemini-3.5-flash-lite`, using `python eval.py`. Typed messages go through
 the whole bot; voice notes and files measure the reading step:
 
 | | Tried | Completely right | Details right |
 |---|---|---|---|
 | **First message → trip** | 21 | 19 | 129 of 131 (98%) |
 | **Changing a plan** | 8 | 8 | 13 of 13 (100%) |
-| **Joining a group** | 7 | 7 | 25 of 25 (100%) |
-| **Voice note → text** | 9 | 8 | 46 of 47 (98%) |
+| **Joining a group** | 7 | 6 | 24 of 25 (96%) |
+| **Voice note → text** | 9 | 7 | 44 of 47 (94%) |
 | **Tickets and photos** | 17 | 17 | 154 of 154 (100%) |
-| English | 9 | 8 | 32 of 33 (97%) |
-| Hinglish | 9 | 9 | 38 of 38 (100%) |
-| Hindi | 6 | 6 | 30 of 30 (100%) |
-| Gujarati | 6 | 5 | 30 of 31 (97%) |
-| Marathi | 5 | 4 | 27 of 28 (96%) |
+| English | 9 | 7 | 31 of 33 (94%) |
+| Hinglish | 9 | 8 | 37 of 38 (97%) |
+| Hindi | 6 | 5 | 29 of 30 (97%) |
+| Gujarati | 6 | 6 | 31 of 31 (100%) |
+| Marathi | 5 | 5 | 28 of 28 (100%) |
 | Punjabi | 5 | 5 | 28 of 28 (100%) |
-| Tamil | 5 | 5 | 28 of 28 (100%) |
+| Tamil | 5 | 4 | 26 of 28 (93%) |
 
-A language row counts everything typed or spoken in that language. Every miss is listed in
-`results/`: twice the bot missed how many people were going (it then asks), and once it wrote "January" in
-English letters inside a Gujarati sentence.
+A language row counts everything typed or spoken in that language. Every miss is listed in `results/`. They are:
+
+- "Sometime in March" became 1 March instead of a question about the day.
+- A Hindi "husband and wife" wasn't counted as 2 people (the bot then asks).
+- Someone joining a group "with my wife" was also noted as wanting a private room.
+- The Tamil voice note came back with "Goa" and "February" in English letters.
+- A voice note that tries to give the bot orders lost its first words. The trip in it was still right.
 
 How far to trust this:
 
 - **The set is small and made up by us:** clean tickets, a computer voice, messages we wrote ourselves.
   Real people, noisy streets and crumpled tickets will do worse.
 - **It is not a blind test.** The right answers were written before the first run, but that run's mistakes
-  were used to fix the bot and two faults in the measuring. First results were lower.
+  were used to fix the bot and two faults in the measuring. First results were lower. First messages and
+  voice notes were measured again after those fixes. One rule was added after all runs, for "3 nights,
+  between 20 and 28 January".
 - Some things are tested but not scored here: the quality of the wording, and translations, which still
   need native speakers.
 - The model is a small free-tier one. The same message can come out differently another day.

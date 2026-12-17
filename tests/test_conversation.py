@@ -260,6 +260,16 @@ def test_unsuitable_stay_within_budget_is_switched(store, script, reviewer):
     assert "Casa Mirasol Homestay" in handle_message("u1", "shaant jagah", store)
 
 
+def test_undoing_a_swap_they_asked_for_is_explained(store, script, reviewer):
+    """They asked for something cheaper, got the same hotel back, and no word about why."""
+    after(store, script, {**FAMILY, "budget_inr": 90000})
+    reviewer(ok=False, problem="Dorm beds don't suit small kids.", better_stay="Casa Mirasol Homestay")
+    model = script(tools(("choose_stay", {"name": "Palm & Tide Hostel"})), reply("Cheaper one!"),
+                   tools(("choose_stay", {"name": "Casa Mirasol Homestay"})), reply("Hostel isn't for kids"))
+    assert "Casa Mirasol Homestay" in handle_message("u1", "kuch sasta", store)
+    assert "why you didn't give them Palm & Tide Hostel" in model.seen[2]
+
+
 def test_reviewer_is_skipped_when_it_has_nothing_to_judge(store, script, reviewer):
     calls = reviewer(ok=True)
     after(store, script, GOA)  # nobody described
@@ -487,3 +497,12 @@ def test_detail_under_a_wrong_name_is_sent_back_not_lost(store, script, wrong):
     handle_message("u1", "...", store)
     assert "nothing was saved" in model.seen[1]
     assert store.get("u1").trip.depart_date == date(2027, 3, 20)
+
+
+def test_length_and_dates_that_disagree_are_not_guessed(store, script):
+    """"3 nights, between 20 and 28 January" used to become 8 nights."""
+    model = script(tools(("update_trip", {**GOA, "nights": 3, "return_date": "2027-01-28"})),
+                   tools(("update_trip", {**GOA, "nights": 3})), reply("From the 20th, ok?"))
+    answer = handle_message("u1", "...", store)
+    assert "8 nights apart, not 3" in model.seen[1]
+    assert store.get("u1").trip.end_date() == date(2027, 1, 23) and "23 Jan" in answer
