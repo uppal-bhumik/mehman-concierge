@@ -23,7 +23,8 @@ from app.language import (
 )
 from app.store import get_store, hide
 from app.uploads.files import UploadProblem
-from app.whatsapp.client import WhatsAppError, download, send_list, send_text, show_typing
+from app.whatsapp.channel import download, send_list, send_text, show_typing
+from app.whatsapp.client import WhatsAppError
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -37,7 +38,7 @@ class IncomingMessage:
     id: str
     sender: str  # phone number, e.g. "919812345678"
     text: str | None  # what they wrote, tapped, or put under a photo
-    media_id: str | None = None  # a photo, PDF or voice note, still at WhatsApp
+    media_id: str | None = None  # a photo, PDF or voice note, still at WhatsApp (an address at Vonage)
     name: str | None = None  # what they call themselves on WhatsApp
 
 
@@ -66,13 +67,16 @@ async def receive(request: Request, background: BackgroundTasks) -> dict:
     check_signature(raw, request.headers.get("X-Hub-Signature-256"))
 
     for message in parse_messages(json.loads(raw)):
-        # Saved before we say "200, got it": if we crash now, we can still answer later
-        if not get_store().receive(message.id, message.sender, message.text, message.media_id):
-            log.info("Skipping duplicate message %s", message.id)
-            continue
-        background.add_task(process, message)
-
+        accept(message, background)
     return {"status": "ok"}  # fast 200, before any LLM work
+
+
+def accept(message: IncomingMessage, background: BackgroundTasks) -> None:
+    """Saved before we say "200, got it": if we crash now, we can still answer later."""
+    if not get_store().receive(message.id, message.sender, message.text, message.media_id):
+        log.info("Skipping duplicate message %s", message.id)
+        return
+    background.add_task(process, message)
 
 
 def process(message: IncomingMessage) -> None:
@@ -114,7 +118,8 @@ def send_reply(to: str, reply: str) -> None:
     if reply.endswith(menu):
         try:
             question = reply.removesuffix(menu) + LANGUAGE_QUESTION  # keeps "🎙️ what we heard"
-            return send_list(to, question, LANGUAGE_BUTTON, language_rows())
+            if send_list(to, question, LANGUAGE_BUTTON, language_rows()):
+                return
         except WhatsAppError as e:
             log.warning("Could not send the list, sending text: %s", e)
     send_text(to, reply)

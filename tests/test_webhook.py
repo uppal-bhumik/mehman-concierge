@@ -62,7 +62,7 @@ def sent(monkeypatch, tmp_path):
     monkeypatch.setattr(webhook, "get_settings", make_settings)
     monkeypatch.setattr(webhook, "handle_message", echo)
     monkeypatch.setattr(webhook, "send_text", lambda to, body: outbox.append((to, body)))
-    monkeypatch.setattr(webhook, "send_list", lambda to, body, button, rows: outbox.append((to, body, rows)))
+    monkeypatch.setattr(webhook, "send_list", lambda to, body, button, rows: outbox.append((to, body, rows)) or True)
     monkeypatch.setattr(webhook, "show_typing", lambda message_id: None)
     memory = MemoryStore(tmp_path / "test.db")
     monkeypatch.setattr(webhook, "get_store", lambda: memory)

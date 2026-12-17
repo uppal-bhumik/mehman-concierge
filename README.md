@@ -110,7 +110,7 @@ How far to trust this:
 | Translations | Real, but **not yet checked by native speakers**. Machine translated, then corrected by AI. Code fills in every price and time |
 | Reading tickets and photos (vision LLM) | Real. The file goes to the LLM provider and isn't stored; we keep the flights, booking code and passenger count, no names. Tested only on made-up tickets |
 | Voice notes | Real. The recording goes to the LLM provider and isn't stored. Tested only on 9 short recordings of a computer voice, **not yet on real people**, noise or strong accents |
-| WhatsApp | Written to Meta's current docs and tested against a pretend WhatsApp. **Not yet tried on a real phone.** People who hide their number behind a WhatsApp username can't be answered yet |
+| WhatsApp | Through Vonage's sandbox or straight to Meta. Written to their current docs and tested against a pretend WhatsApp. **Not yet tried on a real phone.** People who hide their number behind a WhatsApp username can't be answered yet |
 | Visa notes | A small table checked by hand on 14 Dec 2026. Information only, not live |
 | Flight delays | Told to us by the traveller. No live flight tracking |
 | Booking | **Simulated.** No airline, hotel or payment is contacted |
@@ -136,6 +136,19 @@ python -m pytest                   # also runs the live LLM tests
 ```
 
 ### On WhatsApp
+
+**The quick way: Vonage's free sandbox.** 100 messages a month, and only for phones that joined it.
+
+1. Put `VONAGE_API_KEY` and `VONAGE_API_SECRET` in `.env` and leave `WHATSAPP_TOKEN` empty.
+   `python scripts/check_whatsapp.py` tells you if they are right. It sends nothing.
+2. On Vonage's [Sandbox page](https://dashboard.nexmo.com/messages/sandbox), join with your phone.
+3. `uvicorn app.main:app --port 8000`, and in a second terminal
+   `cloudflared tunnel --url http://localhost:8000`, which prints a public address.
+4. On the Sandbox page set the inbound webhook to `https://<that address>/vonage/inbound` and the status
+   webhook to `https://<that address>/vonage/status`. The address changes each time the tunnel restarts.
+5. Send "hi" to the sandbox number.
+
+**Straight to Meta**, with a list to tap for the language and "typing…":
 
 1. At [developers.facebook.com](https://developers.facebook.com) create an app, add WhatsApp, and on its
    *API Setup* page add your own phone as a test recipient.
@@ -164,7 +177,7 @@ app/
                      and group trips: joining, voting, news for the others
   uploads/           opens a photo, PDF or voice note, has a model read it, checks the result
   travel/            trip planner, group planner, places, plus mock flights, stays, rides and activities
-  whatsapp/          receives and sends messages through the WhatsApp Cloud API
+  whatsapp/          receives and sends messages, through Meta or Vonage's sandbox
 scripts/
   check_whatsapp.py      are the WhatsApp keys right?
   make_test_uploads.py   makes the sample tickets in tests/uploads/
