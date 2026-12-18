@@ -253,3 +253,21 @@ def test_dates_and_counts():
 
 def test_two_ways_of_storing_the_same_word_are_equal():
     assert tidy(unicodedata.normalize("NFD", "ਜੋੜ")) == tidy("ਜੋੜ")
+
+
+def test_asking_for_the_plan_in_another_language_shows_it(store, script):
+    """"Nani ko Gujarati mein plan bhejna hai" got "here is the plan", and no plan."""
+    handle_message("u1", "1", store)
+    script(tools(("update_trip", GOA)), reply("Ready!"))
+    handle_message("u1", "...", store)
+    script(tools(("change_language", {"language": "Gujarati"})), reply(GUJARATI_HELLO))
+    assert phrases("gu")("days_title") in handle_message("u1", "Nani needs it in Gujarati", store)
+
+
+def test_changing_language_does_not_lose_a_final_price(store, script):
+    handle_message("u1", "1", store)
+    script(tools(("update_trip", GOA)), reply("Ready!"), tools(("ask_to_book", {})), reply("Type YES"),
+           tools(("change_language", {"language": "Gujarati"})), reply(GUJARATI_HELLO))
+    for text in ("...", "book it", "Gujarati please, for nani"):
+        handle_message("u1", text, store)
+    assert store.get("u1").quote

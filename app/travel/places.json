@@ -3,7 +3,7 @@
   {"name": "Mumbai", "country": "India", "airports": ["BOM"], "aliases": ["Bombay"]},
   {"name": "Bengaluru", "country": "India", "airports": ["BLR"], "aliases": ["Bangalore"]},
   {"name": "Ahmedabad", "country": "India", "airports": ["AMD"], "aliases": ["Amdavad"]},
-  {"name": "Goa", "country": "India", "airports": ["GOI", "GOX"], "aliases": ["North Goa", "South Goa", "Panaji", "Panjim"]},
+  {"name": "Goa", "country": "India", "airports": ["GOI", "GOX"], "aliases": ["North Goa", "South Goa", "Panaji", "Panjim", "Palolem", "Palolem Beach", "Baga", "Baga Beach", "Calangute", "Anjuna", "Vagator", "Candolim", "Colva"]},
   {"name": "Jaipur", "country": "India", "airports": ["JAI"], "aliases": ["Pink City"]},
   {"name": "Manali", "country": "India", "airports": ["KUU"], "aliases": ["Kullu", "Kullu Manali"]},
   {"name": "Dubai", "country": "United Arab Emirates", "airports": ["DXB"], "aliases": []},

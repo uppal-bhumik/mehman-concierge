@@ -483,3 +483,18 @@ def test_swapped_day_and_month_is_put_right(number, read, right):
     """A live run would have planned a February trip in December."""
     reading = Reading(kind="flight_ticket", flights=[ReadFlight(flight_number=number, depart_date=read)])
     assert keep_printed(reading, TICKET_TEXT).flights[0].depart_date == right
+
+
+def test_place_in_their_photo_is_on_the_plan(store, send, script):
+    """They sent Palolem, got a Goa trip, and Palolem wasn't in it."""
+    send(photo("Palolem Beach", "Goa"))
+    script(tools(("update_trip", {"origin": "Delhi", "depart_date": "2027-01-20", "nights": 3,
+                                  "travellers": 2})), reply("Ready!"))
+    days = handle_message("u1", "Delhi, 20 Jan, 3 nights, 2 people", store, TODAY).split("Day by day")[1]
+    assert "*21 Jan* South Goa: 📍 Palolem Beach" in days
+
+
+def test_caption_that_adds_nothing_keeps_what_the_photo_showed(send, script):
+    script(tools(("update_trip", {"destination": "Goa"})), reply("Lovely choice!"))
+    answer = send(photo("Palolem Beach", "Goa"), caption="yahan jaana hai!")
+    assert "Lovely choice!" in answer and "Coral Cove Resort" in answer

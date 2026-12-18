@@ -22,7 +22,8 @@ from app.uploads.reader import Reading
 
 log = logging.getLogger(__name__)
 
-MAX_ROUNDS = 6  # a confused model must not loop (and cost money) forever
+MAX_ROUNDS = 9  # a confused model must not loop (and cost money) forever. With 6, a few searches
+# and a reviewer's objection left no round to explain the result
 MAX_REJECTIONS = 2  # chances to fix a reply that failed the facts check
 
 

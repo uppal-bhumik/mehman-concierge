@@ -22,6 +22,8 @@ from app.travel.places import find_place
 from app.travel.stays import load_stays, stay_options
 from app.travel.transfers import search_transfers
 
+COMMON_WORDS = set("beach fort temple palace lake falls market bazaar city old new north south east west the of "
+                   "at in near to and or drive dinner sunset".split()) | {"goa", "jaipur", "manali", "dubai", "bali"}
 ACTIVITIES_FILE = Path(__file__).parent / "mock_activities.json"
 
 # Time at the airport. International takes longer: immigration and customs.
@@ -181,7 +183,9 @@ def plan_days(plan: Itinerary) -> list[ItineraryDay]:
     leave = next((r.pickup_time for r in plan.rides if r.to_airport), None)
     # A 00:45 flight home means leaving for the airport the evening before
     last = leave.date() if leave else plan.trip.end_date()
-    themes = iter(ideas["days"])
+    # The place they sent us a photo of comes first: it's why they are going
+    themes = iter(sorted(ideas["days"], key=lambda d: not any(
+        is_photo_place(plan.trip, a) for a in d["activities"])))
 
     days = []
     day = first
@@ -197,6 +201,12 @@ def plan_days(plan: Itinerary) -> list[ItineraryDay]:
             days.append(ItineraryDay(day=day, **theme))
         day += timedelta(days=1)
     return days
+
+
+def is_photo_place(trip: Trip, activity: str) -> bool:
+    """'Baga Beach' is meant by 'Baga or Candolim beach', but not by every other beach."""
+    words = set((trip.photo_place or "").casefold().split()) - COMMON_WORDS
+    return bool(words & set(activity.casefold().split()))
 
 
 def arrival_plan(day: date, plan: Itinerary, evening: str) -> ItineraryDay:

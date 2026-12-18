@@ -206,7 +206,7 @@ class Toolbox:
 
     def update_trip(self, **changes) -> dict:
         self._refuse_if_booked()
-        known = TripUpdate.model_fields.keys() - {"own_outbound", "own_inbound"}  # tickets: only code
+        known = TripUpdate.model_fields.keys() - {"own_outbound", "own_inbound", "photo_place"}  # files: only code
         unknown = changes.keys() - known
         if unknown:  # ignoring it would lose something they told us
             raise ToolError(f"nothing was saved: there is no {sorted(unknown)}, only {sorted(known)}. "
@@ -225,6 +225,8 @@ class Toolbox:
         if trip.depart_date and trip.depart_date != before.depart_date and trip.depart_date < self.today:
             raise ToolError(f"{trip.depart_date} is in the past (today is {self.today}). If they gave no "
                             "year, use the next time that date comes. Send all the changes again")
+        if trip == before and self._header:  # "yahan jaana hai!" under a photo we already used
+            return {"nothing_new": "already recorded from their file"}
         if (trip.destination, trip.budget_inr) != (before.destination, before.budget_inr):
             self.conversation.stay_id = None  # the stay they picked may not fit any more
         self.conversation.trip = trip
@@ -312,6 +314,8 @@ class Toolbox:
             raise ToolError(f"we only speak {', '.join(phrases(c).english_name for c in LANGUAGES)}. "
                             "Tell them, and keep to the language you are using")
         self.profile.language = code
+        if self.conversation.plan and not self.shown and not self.conversation.quote:
+            self.plan()  # "nani ko Gujarati mein bhejna hai": they want the plan in that language
         return {"from_now_on_write_in": self.say.for_model}
 
     # ---------- files they sent ----------
@@ -405,7 +409,7 @@ class Toolbox:
             self._show(lambda say: plan_reply.show_stays(say, trip, options), f"stays: {stay.name}")
             return {"stay_in_photo": describe_stay(options[0])}
 
-        c.trip = merge_trips(c.trip, TripUpdate(destination=found.name))
+        c.trip = merge_trips(c.trip, TripUpdate(destination=found.name, photo_place=place.name))
         c.stay_id = stay and stay.stay_id
         result = self.plan()
         if c.plan is None:  # dates or people still missing: show what it's like there, then ask

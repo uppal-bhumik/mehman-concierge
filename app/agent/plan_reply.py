@@ -10,7 +10,7 @@ from datetime import datetime, time, timedelta
 from app.agent.replies import flight_line, inr, trip_summary
 from app.language import Phrases
 from app.models import Booking, Itinerary, ItineraryDay, Ride, Stay, StayOption, Trip
-from app.travel.planner import load_activities
+from app.travel.planner import is_photo_place, load_activities
 from app.travel.stays import load_stays
 from app.travel.visas import VisaRule, visa_rule
 
@@ -46,7 +46,7 @@ def show_plan(
         lines += ["", say("rides_title", amount=inr(rides_cost(plan)))]
         lines += [ride_line(say, ride) for ride in plan.rides]
     if plan.days:
-        lines += ["", say("days_title"), *(day_line(say, day) for day in plan.days)]
+        lines += ["", say("days_title"), *(day_line(say, day, trip) for day in plan.days)]
 
     visa = visa_rule(trip.destination)
     if visa:
@@ -203,8 +203,9 @@ def rides_cost(plan: Itinerary) -> int:
     return sum(ride.option.total_price_inr for ride in plan.rides)
 
 
-def day_line(say: Phrases, day: ItineraryDay) -> str:
-    things = say.names(day.activities)
+def day_line(say: Phrases, day: ItineraryDay, trip: Trip | None = None) -> str:
+    things = ", ".join(("📍 " if trip and is_photo_place(trip, a) else "") + say.name(a)
+                       for a in day.activities)
     if day.leave_at:
         things += f", {say('leave_for_airport', time=f'{day.leave_at:%H:%M}')}"
     return f"*{say.date(day.day)}* {say.name(day.title)}: {things}"

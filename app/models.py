@@ -96,6 +96,8 @@ class Trip(BaseModel):
     # Flights from a ticket they sent us. Only code fills these in, never the model.
     own_outbound: Flight | None = None
     own_inbound: Flight | None = None
+    # The place in a photo they sent ("Palolem Beach"). Only code fills it in too.
+    photo_place: str | None = Field(default=None, max_length=100)
 
     @field_validator("needs")
     @classmethod

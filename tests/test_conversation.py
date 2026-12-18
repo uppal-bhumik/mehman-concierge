@@ -469,7 +469,7 @@ def test_tool_description_matches_the_model_it_fills():
     described = next(t for t in TOOLS if t["function"]["name"] == "update_trip")
     fields = set(described["function"]["parameters"]["properties"])
     # Own flights are filled in by code from a ticket: the model must not be able to invent one
-    assert fields == set(TripUpdate.model_fields) - {"own_outbound", "own_inbound"}
+    assert fields == set(TripUpdate.model_fields) - {"own_outbound", "own_inbound", "photo_place"}
 
 
 @pytest.mark.parametrize("amount, text", [
