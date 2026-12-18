@@ -216,7 +216,7 @@ def test_no_word_means_two_things():
     commands = list(load("en")["commands"])
     for code in LANGUAGES:
         assert list(load(code)["commands"]) == commands
-    acts = ["yes", "no", "reset", "show_data", "forget", "language"]
+    acts = ["yes", "no", "reset", "show_data", "forget", "language", "show_plan", "plan_group"]
     for one in acts:
         for other in acts:
             assert one == other or not command_words(one) & command_words(other)
@@ -226,7 +226,8 @@ def test_no_word_means_two_things():
 def test_words_we_tell_people_to_type_really_work(code):
     say = phrases(code)
     for key, command in [("quote_footer", "yes"), ("quote_footer", "no"), ("plan_footer", "reset"),
-                         ("details_footer", "forget"), ("language_set", "language")]:
+                         ("details_footer", "forget"), ("booked_footer", "show_plan"),
+                         ("rest_same", "show_plan"), ("language_set", "language")]:
         in_stars = re.findall(r"\*([^*]+)\*", say(key))
         assert any(is_command(command, word) for word in in_stars), f"{code} {key}: {in_stars}"
 

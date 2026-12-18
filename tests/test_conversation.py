@@ -506,3 +506,22 @@ def test_length_and_dates_that_disagree_are_not_guessed(store, script):
     answer = handle_message("u1", "...", store)
     assert "8 nights apart, not 3" in model.seen[1]
     assert store.get("u1").trip.end_date() == date(2027, 1, 23) and "23 Jan" in answer
+
+
+@pytest.mark.parametrize("words", ["show plan", "Plan dikhao", "plan batavo", "પ્લાન બતાવો"])
+def test_showing_the_plan_never_depends_on_the_model(store, script, words):
+    """It once answered "your plan is ready" without the plan."""
+    after(store, script, GOA)
+    script()  # no model answers: asking it would fail
+    answer = handle_message("u1", words, store)
+    assert "Casa Mirasol" in answer and "total" in answer
+
+
+def test_show_plan_after_booking_and_before_any_trip(store, script):
+    ready_to_book(store, script)
+    handle_message("u1", "yes", store)
+    script()
+    assert "DEMO-" in handle_message("u1", "show plan", store)
+    script(reply("Where would you like to go?"))
+    handle_message("u1", "new trip", store)
+    assert "Where would you like to go?" in handle_message("u1", "show plan", store)

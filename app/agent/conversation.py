@@ -16,6 +16,7 @@ from app.agent.approval import answer_quote
 from app.agent.group_tools import GroupToolbox
 from app.agent.llm import LLMUnavailable
 from app.agent.orchestrator import run_agent
+from app.agent.tools import Toolbox
 from app.language import (
     choose_language_text, is_command, named_language, phrases, read_choice, tidy,
 )
@@ -157,6 +158,13 @@ def _handle(
         g = group.start(store, user_id, conversation, profile)
         store.save(user_id, conversation)
         return group_reply.show_created(say, g, user_id)
+
+    if is_command("show_plan", text) and conversation.trip.destination:
+        toolbox = Toolbox(conversation, profile, text, today or date.today(), store, user_id)
+        toolbox.run("show_plan", "{}")  # we tell people to type this, so it must always work
+        conversation.remember(text, "", toolbox.shown)
+        store.save(user_id, conversation)
+        return toolbox.card
 
     answer = answer_quote(say, conversation, text)  # a yes to a price is never left to the model
     if answer:
