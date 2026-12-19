@@ -142,6 +142,7 @@ def describe_state(conversation: Conversation, today: date, profile: Profile, pa
         plan=json.dumps(plan, ensure_ascii=False) if plan else "none yet",
         shown=conversation.last_shown,
         ticket=describe_ticket(conversation.ticket),
+        photo=describe_guess(conversation),
         booking=describe_booking(conversation),
         language=phrases(profile.language).for_model,
         person=json.dumps({name: fact.value for name, fact in profile.facts.items()},
@@ -156,6 +157,16 @@ def describe_ticket(ticket: Reading | None) -> str:
     if ticket is None:
         return "none sent"
     return json.dumps([f.model_dump(exclude_none=True) for f in ticket.flights], ensure_ascii=False)
+
+
+def describe_guess(conversation: Conversation) -> str:
+    """A clear yes is read by code. This is for every other way of agreeing."""
+    place = conversation.guess
+    if place is None:
+        return "nothing waiting for an answer"
+    return (f"we just asked if it shows {place.name or place.region}, {place.region or place.country}. If this "
+            "message agrees in any words, you must call update_trip with that destination. If it "
+            "doesn't answer, record what they say and ask about the photo again")
 
 
 def describe_booking(conversation: Conversation) -> str:

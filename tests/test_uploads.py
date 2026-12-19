@@ -498,3 +498,34 @@ def test_caption_that_adds_nothing_keeps_what_the_photo_showed(send, script):
     script(tools(("update_trip", {"destination": "Goa"})), reply("Lovely choice!"))
     answer = send(photo("Palolem Beach", "Goa"), caption="yahan jaana hai!")
     assert "Lovely choice!" in answer and "Coral Cove Resort" in answer
+
+
+@pytest.mark.parametrize("answer", ["hhan", "haaan", "Haan!", "haan yahi", "yess", "bilkul", "હા"])
+def test_any_clear_yes_confirms_the_photo(store, send, answer):
+    """"hhan" was not read as yes, the beach was forgotten, and we asked where they want to go."""
+    send(photo("Palolem Beach", "Goa", 0.5))
+    handle_message("u1", answer, store, TODAY)
+    trip = store.get("u1").trip
+    assert (trip.destination, trip.photo_place) == ("Goa", "Palolem Beach")
+
+
+def test_yes_with_the_trip_details_keeps_both(store, send, script):
+    send(photo("Palolem Beach", "Goa", 0.5))
+    script(tools(("update_trip", {"origin": "Delhi", "depart_date": "2027-01-20"})), reply("Great!"))
+    handle_message("u1", "haan, Delhi se 20 January ko", store, TODAY)
+    trip = store.get("u1").trip
+    assert (trip.destination, trip.origin) == ("Goa", "Delhi")
+
+
+@pytest.mark.parametrize("answer", ["nahi", "haan nahi", "ho sakta hai", "not sure", "yes, not Goa"])
+def test_no_and_maybe_do_not_confirm_the_photo(store, send, script, answer):
+    send(photo("Palolem Beach", "Goa", 0.5))
+    model = script(reply("Where is it?"))
+    handle_message("u1", answer, store, TODAY)
+    assert store.get("u1").trip.destination is None
+    assert "we just asked if it shows Palolem Beach, Goa" in str(model.seen)
+
+
+def test_relaxed_yes_never_books(store, script):
+    from app.language import is_command
+    assert not is_command("yes", "hhan") and not is_command("yes", "haan yahi")

@@ -70,6 +70,7 @@ Trip so far: {trip}
 Current plan: {plan}
 Last thing we showed them: {shown}
 Ticket they sent, as we read it: {ticket}
+Photo they sent: {photo}
 Booking: {booking}
 What we remember about this person: {person}
 Their past trips with us: {past}

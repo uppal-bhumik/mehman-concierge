@@ -100,6 +100,21 @@ def is_command(command: str, text: str) -> bool:
     return tidy(text) in command_words(command)
 
 
+def agrees(text: str) -> bool:
+    """A relaxed yes: "hhan", "haaan yahi hai", "yes, from Delhi". Only for harmless questions
+    such as "is this Palolem?". A yes to a price must be exact: is_command("yes", ...)."""
+    words = [squeeze(w.strip(",.!?।")) for w in tidy(text).split()]
+    if not words or any(w in map(squeeze, command_words("no")) for w in words) or "not" in words:
+        return False
+    # "ho" is yes in Marathi, but "ho sakta hai" is maybe in Hindi
+    return words[0] in map(squeeze, {*command_words("yes"), "yeah", "yep", "bilkul"}) and words[:2] != ["ho", "sakta"]
+
+
+def squeeze(word: str) -> str:
+    """Repeated letters count once: "hhan", "haan" and "haaaan" are all "han"."""
+    return "".join(c for c, before in zip(word, " " + word) if c != before)
+
+
 def named_language(text: str) -> LanguageCode | None:
     """Exactly a language's name, such as 'Gujarati' or 'ગુજરાતી'."""
     found = [code for code in LANGUAGES if tidy(text) in map(tidy, load(code)["called"])]

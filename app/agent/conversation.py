@@ -18,7 +18,7 @@ from app.agent.llm import LLMUnavailable
 from app.agent.orchestrator import run_agent
 from app.agent.tools import Toolbox
 from app.language import (
-    choose_language_text, is_command, named_language, phrases, read_choice, tidy,
+    agrees, choose_language_text, is_command, named_language, phrases, read_choice, tidy,
 )
 from app.store import Conversation, MemoryStore, hide
 from app.uploads.files import UploadProblem
@@ -72,7 +72,8 @@ def _handle_voice(user_id: str, upload: bytes, store: MemoryStore, today: date |
     wrong word is noticed. Neither the recording nor a copy of it is kept."""
     profile = store.get_profile(user_id)
     heard = listen(upload, phrases(profile.language) if profile.language else None)
-    if must_be_typed(heard):
+    about_photo = store.get(user_id).guess and agrees(heard)  # harmless, so it may be spoken
+    if must_be_typed(heard) and not about_photo:
         answer = phrases(profile.language)("voice_type_it", text=heard.strip(" .!?।"))
     else:
         answer = _handle(user_id, heard, store, today)
@@ -172,9 +173,10 @@ def _handle(
         store.save(user_id, conversation)
         return answer
 
-    if conversation.guess and is_command("yes", text):  # "Is this Palolem Beach?" "Yes"
+    if conversation.guess and agrees(text):  # "Is this Palolem Beach?" "Haan, Delhi se jaana hai"
         sure = conversation.guess.model_copy(update={"confidence": 1.0})
-        return _ask_agent(user_id, "", store, today, Reading(kind="place", place=sure))
+        more = text if len(text.split()) > 2 else ""
+        return _ask_agent(user_id, more, store, today, Reading(kind="place", place=sure))
     return _ask_agent(user_id, text, store, today)
 
 
@@ -200,7 +202,7 @@ def _ask_agent(
     user_id: str, text: str, store: MemoryStore, today: date | None, reading: Reading | None = None
 ) -> str:
     conversation, profile = store.get(user_id), store.get_profile(user_id)
-    conversation.guess = None  # only the very next "yes" can mean the photo
+    asked = conversation.guess
     conversation.choosing_language = False
     try:
         reply = run_agent(conversation, text, today, profile, store.past_trips(user_id), reading,
@@ -210,6 +212,8 @@ def _ask_agent(
         return phrases(profile.language)("busy")  # their own trip is as it was. What a
         # tool already wrote to a group stays, and saying it again does no harm
 
+    if conversation.guess is asked:
+        conversation.guess = None  # only the very next message can answer "is this Palolem?"
     store.save(user_id, conversation, profile)
     return reply
 
