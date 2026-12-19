@@ -14,7 +14,7 @@ data/
 *.db-shm
 *.sqlite3
 
-# Local notes for Claude Code, including pitch plans (not for the public repo)
+# Local notes
 CLAUDE.md
 demo-guide.md
 .claude/
