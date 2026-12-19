@@ -3,6 +3,10 @@
 **A WhatsApp travel assistant for Indian travellers.** An independent prototype by Bhumik Uppal,
 exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Mehman.
 
+**[Watch the 5-minute demo](https://www.loom.com/share/5105a79129504c3aacc36522c886a098)**: on real WhatsApp, a
+beach photo and a voice note become a full Goa trip, a delayed flight moves the cab, and the plan is
+sent on in Gujarati.
+
 > **Status: working prototype.** The conversation, planning and file reading are real. Flights, hotels and
 > bookings are not: see [Real vs simulated](#real-vs-simulated).
 
@@ -39,8 +43,8 @@ exploring the traveller side of mehman.ai. Not affiliated with or endorsed by Me
   to switch. Code checks that the model wrote in the right script
 - Asks only for missing details, and remembers the trip between messages
 - Covers Goa, Jaipur, Manali, Dubai and Bali (plus flights to Bangkok, Singapore and London)
-- Runs in the terminal, and on WhatsApp through the Cloud API: text, photos, PDFs, voice notes, and a
-  list to tap for the language
+- Runs in the terminal, and on WhatsApp through Vonage's sandbox or Meta's Cloud API: text, photos, PDFs
+  and voice notes
 
 ## How it decides
 
@@ -109,8 +113,8 @@ How far to trust this:
 | Day-by-day ideas | Hand-written list of real sights. Opening hours aren't checked |
 | Translations | Real, but **not yet checked by native speakers**. Machine translated, then corrected by AI. Code fills in every price and time |
 | Reading tickets and photos (vision LLM) | Real. The file goes to the LLM provider and isn't stored; we keep the flights, booking code and passenger count, no names. Tested only on made-up tickets |
-| Voice notes | Real. The recording goes to the LLM provider and isn't stored. Tested only on 9 short recordings of a computer voice, **not yet on real people**, noise or strong accents |
-| WhatsApp | Through Vonage's sandbox or straight to Meta. Written to their current docs and tested against a pretend WhatsApp. **Not yet tried on a real phone.** People who hide their number behind a WhatsApp username can't be answered yet |
+| Voice notes | Real. The recording goes to the LLM provider and isn't stored. Scored only on 9 short recordings of a computer voice. Real voice notes from one person worked in the demo, but **other voices, noise and strong accents are untested** |
+| WhatsApp | Through Vonage's sandbox or straight to Meta. The Vonage route works on a real phone, as in the demo. **The Meta route was only tested against a pretend WhatsApp.** People who hide their number behind a WhatsApp username can't be answered yet |
 | Visa notes | A small table checked by hand on 14 Dec 2026. Information only, not live |
 | Flight delays | Told to us by the traveller. No live flight tracking |
 | Booking | **Simulated.** No airline, hotel or payment is contacted |
