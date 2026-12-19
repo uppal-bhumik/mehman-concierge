@@ -7,14 +7,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Local databases (real users' chats will live here from step 1b)
+# Local databases (people's chats)
 data/
 *.db
 *.db-wal
 *.db-shm
 *.sqlite3
-
-# Local notes
-CLAUDE.md
-demo-guide.md
-.claude/
